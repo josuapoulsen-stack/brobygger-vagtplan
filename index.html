@@ -501,7 +501,7 @@ function renderLogin() {
         <label class="f">E-mail<input class="inp" id="login-email" type="email" name="email" autocomplete="email" required value="${h(L.email)}"></label>
         <button class="btn" type="submit">Send kode</button>
       </form>` : `
-      <div><h1>Tjek din mail</h1><p class="muted" style="margin:6px 0 0">Vi har sendt en kode til <b>${h(L.email)}</b>. Skriv koden her – eller klik på linket i mailen.</p></div>
+      <div><h1>Tjek din mail</h1><p class="muted" style="margin:6px 0 0">Vi har sendt en kode til <b>${h(L.email)}</b>. Skriv koden her. Kan du ikke finde mailen, så kig i uønsket post.</p></div>
       <form data-form="login-kode">
         <label class="f">Kode<input class="inp kode-inp" id="login-kode" name="kode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
         <button class="btn" type="submit">Log ind</button>
