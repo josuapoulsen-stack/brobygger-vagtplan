@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2F55A4">
+<title>Vagtplan – brobyggere</title>
+<style>
+@font-face{font-family:Figtree;src:url(fonts/figtree-latin.woff2) format('woff2');font-weight:300 900;font-display:swap}
+:root{
+  --bg:#F5F6F8;--panel:#fff;--ink:#161B26;--ink2:#465062;--muted:#6B7385;--line:#E4E7EC;--line2:#EFF1F4;--soft:#F2F4F7;
+  --pri:#2F55A4;--pri-d:#22407F;--pri-50:#ECF1FB;--pri-100:#DCE5F7;
+  --ok:#1D7F4A;--ok-50:#E2F3EA;--del:#A36A0A;--del-50:#FBF0DA;--tom:#B93A28;--tom-50:#FBE5E1;
+  --rad:14px;--sh:0 1px 2px rgba(22,27,38,.05),0 6px 20px rgba(22,27,38,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{letter-spacing:-.015em;margin:0}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;min-height:42px;border-radius:11px;font-weight:650;background:var(--pri);color:#fff;white-space:nowrap;text-align:center}
+.btn:hover{background:var(--pri-d)}
+.btn:focus-visible,.lnk:focus-visible,.tab:focus-visible,.chip:focus-visible{outline:3px solid var(--pri-100);outline-offset:2px}
+.btn.sek{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.sek:hover{background:var(--soft)}
+.btn.fare{background:#fff;color:var(--tom);border:1px solid #F0C9C2}
+.btn.fare:hover{background:var(--tom-50)}
+.btn.lille{min-height:34px;padding:0 12px;font-size:14px;border-radius:9px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.lnk{all:unset;cursor:pointer;color:var(--pri);font-weight:600}
+.lnk:hover{text-decoration:underline}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--ink2)}
+.inp{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;min-height:42px;width:100%;font-weight:400;color:var(--ink)}
+.inp:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-100)}
+textarea.inp{min-height:70px;resize:vertical}
+.muted{color:var(--muted)}
+.lille-t{font-size:13px}
+
+/* Login */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-kort{background:#fff;border-radius:20px;box-shadow:var(--sh);padding:32px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:16px}
+.login-kort h1{font-size:26px}
+.login-kort form{display:flex;flex-direction:column;gap:12px}
+.demo-boks{background:var(--del-50);border-radius:12px;padding:14px;font-size:14px;display:flex;flex-direction:column;gap:10px}
+.demo-boks .r{display:flex;gap:8px;flex-wrap:wrap}
+.kode-inp{font-size:24px;letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Ramme */
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:20px;padding:10px clamp(14px,3vw,28px);min-height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;margin-right:auto}
+.tab{all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;font-weight:600;color:var(--ink2)}
+.tab:hover{background:var(--soft)}
+.tab.on{background:var(--pri-50);color:var(--pri-d)}
+.mig{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.mig b{display:block;color:var(--ink);font-size:14px}
+.av{width:34px;height:34px;flex:none;border-radius:50%;background:var(--pri-100);color:var(--pri-d);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.demo-bånd{background:var(--del-50);color:#6E4A08;font-size:13px;text-align:center;padding:6px 12px}
+main{max-width:1180px;margin:0 auto;padding:24px clamp(14px,3vw,28px) 90px}
+.hoved{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.hoved h1{font-size:28px;margin-right:auto}
+.hoved p{margin:4px 0 0;color:var(--muted)}
+.panel{background:#fff;border-radius:var(--rad);box-shadow:var(--sh);padding:20px}
+.bund{display:none}
+
+/* Vagtkort */
+.uge{margin:22px 0 10px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.uge:first-child{margin-top:0}
+.vagter{display:flex;flex-direction:column;gap:10px}
+.vagt{background:#fff;border-radius:var(--rad);box-shadow:var(--sh);display:flex;gap:16px;padding:14px 16px;align-items:center;border:2px solid transparent}
+.vagt.min{border-color:var(--ok);background:linear-gradient(0deg,#fff,#fff) padding-box}
+.vagt .dato{flex:none;width:58px;text-align:center;border-radius:12px;background:var(--pri-50);padding:6px 0;line-height:1.15}
+.vagt.min .dato{background:var(--ok-50)}
+.vagt .dato span{display:block;font-size:12px;text-transform:uppercase;color:var(--ink2);font-weight:600}
+.vagt .dato b{display:block;font-size:22px}
+.vagt .info{flex:1;min-width:0}
+.vagt h3{font-size:16px}
+.vagt .linje{color:var(--ink2);font-size:14px}
+.vagt .besk{color:var(--muted);font-size:13.5px;margin-top:2px}
+.plads{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px}
+.plads .bar{width:90px;height:6px;border-radius:99px;background:var(--line2);overflow:hidden}
+.plads .bar i{display:block;height:100%;background:var(--pri)}
+.mærke{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--ok);padding:3px 10px;border-radius:99px;background:var(--ok-50)}
+.handling{flex:none;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.fuld-t{font-size:13px;font-weight:600;color:var(--muted)}
+.tom-tilstand{text-align:center;padding:40px 20px;color:var(--muted)}
+.filter{display:flex;gap:6px;flex-wrap:wrap}
+.chip{all:unset;cursor:pointer;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink2)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* Kalender */
+.kal-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.kal-top h2{font-size:20px;min-width:170px;text-transform:capitalize}
+.gitter{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--line);gap:1px;border-radius:var(--rad);overflow:hidden;box-shadow:var(--sh)}
+.gitter .ud{background:var(--soft);padding:8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center}
+.dag{background:#fff;min-height:116px;padding:6px;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0}
+.dag:hover{background:#FBFCFE}
+.dag.anden{background:#FAFBFC}
+.dag.anden .nr{color:#B4BAC6}
+.dag .nr{font-size:13px;font-weight:700;color:var(--ink2);padding:2px 4px}
+.dag.idag .nr{background:var(--pri);color:#fff;border-radius:99px;width:max-content;padding:2px 8px}
+.v-chip{all:unset;cursor:pointer;display:block;font-size:12px;line-height:1.3;padding:3px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid}
+.v-chip.tom{background:var(--tom-50);border-color:var(--tom)}
+.v-chip.del{background:var(--del-50);border-color:var(--del)}
+.v-chip.fuld{background:var(--ok-50);border-color:var(--ok)}
+.v-chip b{font-weight:700;display:block}
+.v-chip span{display:block;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.forklaring{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}
+.forklaring i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table.tab-l{width:100%;border-collapse:collapse;font-size:14px}
+.tab-l th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+.tab-l td{padding:10px;border-bottom:1px solid var(--line2);vertical-align:top}
+.tab-l tr.klik{cursor:pointer}
+.tab-l tr.klik:hover td{background:#FAFBFD}
+.tab-l tr.dag-ny td{border-top:1px solid var(--line)}
+.status{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px}
+.status.tom{background:var(--tom-50);color:var(--tom)}
+.status.del{background:var(--del-50);color:var(--del)}
+.status.fuld{background:var(--ok-50);color:var(--ok)}
+.tabel-wrap{overflow-x:auto}
+
+/* Formularer */
+.gr{display:grid;gap:14px}
+.gr-2{grid-template-columns:1fr 1fr}
+.gr-3{grid-template-columns:1fr 1fr 1fr}
+.form-fod{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.boks{background:var(--soft);border-radius:12px;padding:14px}
+.to-kol{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+
+/* Modal + toast */
+.modal-bg{position:fixed;inset:0;background:rgba(15,20,30,.42);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:560px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:16px}
+.modal-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.modal-hd h2{font-size:20px}
+.x{all:unset;cursor:pointer;width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted)}
+.x:hover{background:var(--soft)}
+.person{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2)}
+.person:last-child{border-bottom:0}
+.person .n{flex:1;min-width:0}
+.person .n small{display:block;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;z-index:80;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:calc(100vw - 28px)}
+.toast.fejl{background:var(--tom)}
+.laeser{opacity:.55;pointer-events:none;transition:opacity .15s}
+
+@media (max-width:820px){
+  .tabs{display:none}
+  .mig .navn-t{display:none}
+  .bund{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .bund .tab{flex:1;text-align:center;font-size:13px;padding:10px 4px}
+  .to-kol,.gr-2,.gr-3{grid-template-columns:1fr}
+  .hoved h1{font-size:24px}
+  .vagt{flex-wrap:wrap;gap:12px}
+  .vagt .handling{flex-direction:row;width:100%;justify-content:flex-end}
+  .toast{bottom:84px}
+}
+@media print{.top,.bund,.kal-top .btn,.demo-bånd{display:none}main{padding:0}.panel,.gitter,.vagt{box-shadow:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   Brobygger Vagtplan – rådighedsvagter
+   Selvstændig app: brobyggere skriver sig på vagter, rådgivere
+   opretter vagter, ser den samlede kalender og eksporterer.
+   Data: Supabase (hvis config.js er udfyldt) ellers demo i localStorage.
+   ============================================================ */
+const CFG = window.VAGTPLAN_CONFIG || {};
+const DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
+const TZ = 'Europe/Copenhagen';
+const app = document.getElementById('app');
+
+/* ---------- Små hjælpere ---------- */
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+const initialer = n => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+const fornavn = n => String(n || '').split(/\s+/)[0];
+
+// Dato/tid altid i dansk tid, uanset browserens tidszone
+const fmtDel = new Intl.DateTimeFormat('en-GB', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
+function cph(d) { const p = {}; for (const x of fmtDel.formatToParts(new Date(d))) p[x.type] = x.value; return p; }
+const dagKey = d => { const p = cph(d); return `${p.year}-${p.month}-${p.day}`; };
+const tidKey = d => { const p = cph(d); return `${p.hour}:${p.minute}`; };
+const fTid = d => tidKey(d).replace(':', '.');
+const fDato = (d, o) => new Date(d).toLocaleDateString('da-DK', {timeZone: TZ, ...o});
+const fLang = d => fDato(d, {weekday:'long', day:'numeric', month:'long'});
+const keyPlus = (k, n) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const ugedag = k => (new Date(k + 'T12:00:00Z').getUTCDay() + 6) % 7; // 0 = mandag
+const keyDato = (k, o) => new Date(k + 'T12:00:00Z').toLocaleDateString('da-DK', {timeZone:'UTC', ...o});
+// "2026-12-15" + "17:00" (dansk tid) -> Date
+function lokal(key, tid) {
+  const [y, m, d] = key.split('-').map(Number), [hh, mm] = (tid || '00:00').split(':').map(Number);
+  const gaet = Date.UTC(y, m - 1, d, hh, mm);
+  let t = gaet;
+  for (let i = 0; i < 2; i++) {
+    const p = cph(t);
+    const somUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    t = gaet - (somUTC - t);
+  }
+  return new Date(t);
+}
+function isoUge(k) {
+  const [y, m, d] = k.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7) + 3);
+  const f = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((t - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7);
+}
+const idagKey = () => dagKey(new Date());
+const statusAf = v => v.antal_tilmeldt >= v.pladser ? 'fuld' : v.antal_tilmeldt > 0 ? 'del' : 'tom';
+
+function fejltekst(e) {
+  const m = String(e?.message || e || '');
+  if (/IKKE_INVITERET|saving new user|Signups not allowed/i.test(m)) return 'Den e-mail har ikke adgang. Kontakt din rådgiver.';
+  if (/VAGT_FULD/.test(m)) return 'Vagten er desværre lige blevet fyldt op.';
+  if (/VAGT_STARTET/.test(m)) return 'Vagten er startet og kan ikke længere ændres.';
+  if (/duplicate key|unique/i.test(m)) return 'Den findes allerede.';
+  if (/expired|invalid.*(otp|token)|token.*(expired|invalid)/i.test(m)) return 'Koden er forkert eller udløbet. Prøv igen.';
+  if (/rate limit|security purposes|too many/i.test(m)) return 'Vent et øjeblik, før du beder om en ny kode.';
+  if (/fetch|network/i.test(m)) return 'Ingen forbindelse. Tjek internettet og prøv igen.';
+  return 'Noget gik galt: ' + m;
+}
+
+/* ---------- Datalag: Supabase ---------- */
+function norm(v) {
+  return {...v, tilmeldte: (v.tilmeldinger || []).map(t => ({bruger_id: t.bruger_id, navn: t.profiler?.navn || '(ukendt)', email: t.profiler?.email || ''}))
+    .sort((a, b) => a.navn.localeCompare(b.navn, 'da'))};
+}
+async function lavSupabaseStore() {
+  const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
+  const ok = ({data, error}) => { if (error) throw error; return data; };
+  return {
+    async session() {
+      const {data: {session}} = await sb.auth.getSession();
+      if (!session) return null;
+      const p = ok(await sb.from('profiler').select('*').eq('id', session.user.id).maybeSingle());
+      return (!p || !p.aktiv) ? {inaktiv: true} : p;
+    },
+    onAuth(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') setTimeout(cb, 0); }); },
+    async sendKode(email) {
+      const {error} = await sb.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname}});
+      if (error) throw error;
+    },
+    async verificer(email, kode) { ok(await sb.auth.verifyOtp({email, token: kode, type: 'email'})); },
+    async logUd() { await sb.auth.signOut(); },
+    async vagter(fra, til) {
+      return ok(await sb.from('vagter').select('*, tilmeldinger(bruger_id, profiler(navn,email))')
+        .gte('start_tid', fra).lt('start_tid', til).order('start_tid')).map(norm);
+    },
+    async tilmeld(vagt_id, bruger_id) { ok(await sb.from('tilmeldinger').insert({vagt_id, bruger_id})); },
+    async afmeld(vagt_id, bruger_id) { ok(await sb.from('tilmeldinger').delete().eq('vagt_id', vagt_id).eq('bruger_id', bruger_id)); },
+    async opretVagter(liste) { ok(await sb.from('vagter').insert(liste)); },
+    async retVagt(id, f) { ok(await sb.from('vagter').update(f).eq('id', id)); },
+    async sletVagter(ids) { ok(await sb.from('vagter').delete().in('id', ids)); },
+    async serieIds(serie, fra) { return ok(await sb.from('vagter').select('id').eq('serie', serie).gte('start_tid', fra)).map(r => r.id); },
+    async profiler() { return ok(await sb.from('profiler').select('*').order('navn')); },
+    async inviterede() { return ok(await sb.from('inviterede').select('*').order('navn')); },
+    async inviter(r) { ok(await sb.from('inviterede').insert(r)); },
+    async retInvitation(email, f) { ok(await sb.from('inviterede').update(f).eq('email', email)); },
+    async fjernInvitation(email) { ok(await sb.from('inviterede').delete().eq('email', email)); },
+  };
+}
+
+/* ---------- Datalag: demo (localStorage, fiktive data) ---------- */
+function seedDemo() {
+  const p = (navn, email, rolle) => ({id: uid(), email, navn, rolle, aktiv: true});
+  const folk = [
+    p('Linda Sørensen', 'linda@demo.dk', 'raadgiver'),
+    p('Maja Jensen', 'maja@demo.dk', 'brobygger'),
+    p('Ali Hassan', 'ali@demo.dk', 'brobygger'),
+    p('Jonas Berg', 'jonas@demo.dk', 'brobygger'),
+    p('Fatima Yusuf', 'fatima@demo.dk', 'brobygger'),
+    p('Peter Holm', 'peter@demo.dk', 'brobygger'),
+  ];
+  const inviterede = folk.map(f => ({email: f.email, navn: f.navn, rolle: f.rolle, oprettet: new Date().toISOString()}))
+    .concat([{email: 'sofie@demo.dk', navn: 'Sofie Nielsen', rolle: 'brobygger', oprettet: new Date().toISOString()}]);
+  const vagter = [], tilm = [];
+  const bb = folk.filter(f => f.rolle === 'brobygger');
+  const mandag = keyPlus(idagKey(), -ugedag(idagKey()) - 14);
+  const serier = {a: uid(), b: uid(), c: uid()};
+  let n = 0;
+  for (let u = 0; u < 10; u++) {
+    const m = keyPlus(mandag, u * 7);
+    const lav = (dagOff, fra, til, titel, sted, pladser, serie, besk) => {
+      const v = {id: uid(), titel, sted, beskrivelse: besk || '', start_tid: lokal(keyPlus(m, dagOff), fra).toISOString(),
+        slut_tid: lokal(keyPlus(m, dagOff), til).toISOString(), pladser, serie, oprettet: new Date().toISOString()};
+      vagter.push(v);
+      const antal = Math.min(pladser, (n++ * 7 + u * 3) % (pladser + 2));
+      for (let i = 0; i < antal; i++) tilm.push({vagt_id: v.id, bruger_id: bb[(n + i * 2) % bb.length].id});
+    };
+    lav(1, '17:00', '20:00', 'Rådighed – aften', 'Frivilligcentret, lokale 2', 3, serier.a, 'Telefon og fremmøde. Nøgle hos receptionen.');
+    lav(3, '09:00', '13:00', 'Rådighed – formiddag', 'Telefonvagt (hjemmefra)', 2, serier.b);
+    if (u % 2 === 0) lav(5, '10:00', '14:00', 'Weekendrådighed', 'Telefonvagt (hjemmefra)', 2, serier.c);
+  }
+  // fjern dobbelte tilmeldinger
+  const set = new Set();
+  return {profiler: folk, inviterede, vagter, tilmeldinger: tilm.filter(t => { const k = t.vagt_id + t.bruger_id; if (set.has(k)) return false; set.add(k); return true; })};
+}
+function lavDemoStore() {
+  const KEY = 'vagtplan-demo-v1', SKEY = 'vagtplan-demo-email';
+  let db = JSON.parse(localStorage.getItem(KEY) || 'null') || seedDemo();
+  const gem = () => localStorage.setItem(KEY, JSON.stringify(db));
+  gem();
+  const vent = () => new Promise(r => setTimeout(r, 120));
+  const fejl = m => { throw new Error(m); };
+  const mig = () => db.profiler.find(p => p.email === sessionStorage.getItem(SKEY) && p.aktiv) || fejl('Ikke logget ind');
+  const rg = () => mig().rolle === 'raadgiver';
+  const kunRg = () => { if (!rg()) fejl('Ingen adgang'); };
+  const antal = id => db.tilmeldinger.filter(t => t.vagt_id === id).length;
+  return {
+    demo: true,
+    nulstil() { localStorage.removeItem(KEY); sessionStorage.removeItem(SKEY); },
+    async session() {
+      const e = sessionStorage.getItem(SKEY); if (!e) return null;
+      const p = db.profiler.find(p => p.email === e);
+      return (!p || !p.aktiv) ? {inaktiv: true} : p;
+    },
+    onAuth() {},
+    async sendKode(email) { await vent(); if (!db.inviterede.some(i => i.email === email)) fejl('IKKE_INVITERET'); },
+    async verificer(email, kode) {
+      await vent();
+      if (kode !== '123456') fejl('Token has expired or is invalid');
+      const inv = db.inviterede.find(i => i.email === email) || fejl('IKKE_INVITERET');
+      let p = db.profiler.find(p => p.email === email);
+      if (!p) { p = {id: uid(), email, navn: inv.navn, rolle: inv.rolle, aktiv: true}; db.profiler.push(p); gem(); }
+      sessionStorage.setItem(SKEY, email);
+    },
+    async logUd() { sessionStorage.removeItem(SKEY); },
+    async vagter(fra, til) {
+      await vent(); const m = mig(), r = rg();
+      return db.vagter.filter(v => v.start_tid >= fra && v.start_tid < til).sort((a, b) => a.start_tid.localeCompare(b.start_tid))
+        .map(v => norm({...v, antal_tilmeldt: antal(v.id),
+          tilmeldinger: db.tilmeldinger.filter(t => t.vagt_id === v.id && (r || t.bruger_id === m.id))
+            .map(t => ({bruger_id: t.bruger_id, profiler: db.profiler.find(p => p.id === t.bruger_id)}))}));
+    },
+    async tilmeld(vagt_id, bruger_id) {
+      await vent(); const r = rg();
+      if (!r && bruger_id !== mig().id) fejl('Ingen adgang');
+      const v = db.vagter.find(v => v.id === vagt_id) || fejl('Vagten findes ikke');
+      if (db.tilmeldinger.some(t => t.vagt_id === vagt_id && t.bruger_id === bruger_id)) fejl('duplicate key');
+      if (!r && new Date(v.start_tid) <= new Date()) fejl('VAGT_STARTET');
+      if (!r && antal(vagt_id) >= v.pladser) fejl('VAGT_FULD');
+      db.tilmeldinger.push({vagt_id, bruger_id}); gem();
+    },
+    async afmeld(vagt_id, bruger_id) {
+      await vent(); const r = rg();
+      if (!r && bruger_id !== mig().id) fejl('Ingen adgang');
+      const v = db.vagter.find(v => v.id === vagt_id);
+      if (!r && v && new Date(v.start_tid) <= new Date()) fejl('VAGT_STARTET');
+      db.tilmeldinger = db.tilmeldinger.filter(t => !(t.vagt_id === vagt_id && t.bruger_id === bruger_id)); gem();
+    },
+    async opretVagter(liste) { await vent(); kunRg(); liste.forEach(v => db.vagter.push({id: uid(), oprettet: new Date().toISOString(), ...v})); gem(); },
+    async retVagt(id, f) { await vent(); kunRg(); Object.assign(db.vagter.find(v => v.id === id) || {}, f); gem(); },
+    async sletVagter(ids) { await vent(); kunRg(); db.vagter = db.vagter.filter(v => !ids.includes(v.id)); db.tilmeldinger = db.tilmeldinger.filter(t => !ids.includes(t.vagt_id)); gem(); },
+    async serieIds(serie, fra) { kunRg(); return db.vagter.filter(v => v.serie === serie && v.start_tid >= fra).map(v => v.id); },
+    async profiler() { kunRg(); return [...db.profiler].sort((a, b) => a.navn.localeCompare(b.navn, 'da')); },
+    async inviterede() { kunRg(); return [...db.inviterede].sort((a, b) => a.navn.localeCompare(b.navn, 'da')); },
+    async inviter(r) { await vent(); kunRg(); r = {...r, email: r.email.toLowerCase()}; if (db.inviterede.some(i => i.email === r.email)) fejl('duplicate key');
+      db.inviterede.push({...r, oprettet: new Date().toISOString()});
+      const p = db.profiler.find(p => p.email === r.email); if (p) Object.assign(p, {navn: r.navn, rolle: r.rolle, aktiv: true}); gem(); },
+    async retInvitation(email, f) { await vent(); kunRg(); Object.assign(db.inviterede.find(i => i.email === email), f);
+      const p = db.profiler.find(p => p.email === email); if (p) Object.assign(p, f); gem(); },
+    async fjernInvitation(email) { await vent(); kunRg(); db.inviterede = db.inviterede.filter(i => i.email !== email);
+      const p = db.profiler.find(p => p.email === email); if (p) p.aktiv = false; gem(); },
+  };
+}
+
+/* ---------- Kalenderfiler (.ics) og Excel (.csv) ---------- */
+const VTIMEZONE = ['BEGIN:VTIMEZONE','TZID:Europe/Copenhagen','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST',
+  'DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100',
+  'TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+const icsTekst = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+const icsLokal = d => { const p = cph(d); return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}${p.second}`; };
+const icsUTC = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+function fold(linje) {
+  const enc = new TextEncoder();
+  if (enc.encode(linje).length <= 75) return linje;
+  const dele = []; let cur = '', len = 0;
+  for (const ch of linje) {
+    const l = enc.encode(ch).length;
+    if (len + l > (dele.length ? 74 : 75)) { dele.push(cur); cur = ''; len = 0; }
+    cur += ch; len += l;
+  }
+  dele.push(cur);
+  return dele.join('\r\n ');
+}
+function lavIcs(kalNavn, events) {
+  const nu = icsUTC(new Date());
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Brobygger Vagtplan//DA','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'X-WR-CALNAME:' + icsTekst(kalNavn), 'X-WR-TIMEZONE:Europe/Copenhagen', ...VTIMEZONE];
+  for (const e of events) {
+    L.push('BEGIN:VEVENT', 'UID:' + e.uid, 'DTSTAMP:' + nu,
+      'DTSTART;TZID=Europe/Copenhagen:' + icsLokal(e.start), 'DTEND;TZID=Europe/Copenhagen:' + icsLokal(e.slut),
+      'SUMMARY:' + icsTekst(e.titel));
+    if (e.sted) L.push('LOCATION:' + icsTekst(e.sted));
+    if (e.beskrivelse) L.push('DESCRIPTION:' + icsTekst(e.beskrivelse));
+    L.push('TRANSP:OPAQUE', 'STATUS:CONFIRMED');
+    if (e.alarm) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTekst(e.titel), 'TRIGGER:-P1D', 'END:VALARM');
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(fold).join('\r\n') + '\r\n';
+}
+function hentFil(navn, indhold, type) {
+  const url = URL.createObjectURL(new Blob([indhold], {type}));
+  const a = Object.assign(document.createElement('a'), {href: url, download: navn});
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const csvFelt = s => { s = String(s ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+/* ---------- Tilstand ---------- */
+const state = {
+  bruger: null, tab: null, vagter: [], profiler: [], inviterede: [],
+  maaned: idagKey().slice(0, 7), visning: innerWidth < 820 ? 'liste' : 'maaned',
+  kunLedige: false, login: {trin: 'email', email: ''}, opretDato: null, modal: null, travl: false,
+};
+let store;
+const TABS = {
+  brobygger: [['vagter', 'Rådighedsvagter'], ['mine', 'Mine vagter']],
+  raadgiver: [['kalender', 'Kalender'], ['opret', 'Opret vagter'], ['brobyggere', 'Brobyggere'], ['eksport', 'Eksport']],
+};
+
+function toast(tekst, fejl) {
+  document.querySelector('.toast')?.remove();
+  const t = Object.assign(document.createElement('div'), {className: 'toast' + (fejl ? ' fejl' : ''), textContent: tekst, role: 'status'});
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), fejl ? 6000 : 3200);
+}
+async function travl(fn) {
+  if (state.travl) return;
+  state.travl = true; document.querySelector('main')?.classList.add('laeser');
+  try { await fn(); } catch (e) { console.error(e); toast(fejltekst(e), true); }
+  finally { state.travl = false; document.querySelector('main')?.classList.remove('laeser'); }
+}
+
+/* ---------- Indlæsning ---------- */
+function gitterInterval(maaned) {
+  const forste = maaned + '-01';
+  const start = keyPlus(forste, -ugedag(forste));
+  const [y, m] = maaned.split('-').map(Number);
+  const dage = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const uger = Math.ceil((ugedag(forste) + dage) / 7);
+  return [start, keyPlus(start, uger * 7)];
+}
+async function hent() {
+  const b = state.bruger;
+  const idag = lokal(idagKey(), '00:00');
+  if (b.rolle === 'brobygger') {
+    state.vagter = await store.vagter(idag.toISOString(), new Date(idag.getTime() + 200 * 864e5).toISOString());
+  } else if (state.tab === 'kalender') {
+    const [fra, til] = gitterInterval(state.maaned);
+    [state.vagter, state.profiler] = await Promise.all([store.vagter(lokal(fra).toISOString(), lokal(til).toISOString()), store.profiler()]);
+  } else if (state.tab === 'brobyggere') {
+    [state.inviterede, state.profiler, state.vagter] = await Promise.all([
+      store.inviterede(), store.profiler(), store.vagter(idag.toISOString(), new Date(idag.getTime() + 366 * 864e5).toISOString())]);
+  }
+}
+async function genindlaes() { await travl(async () => { await hent(); render(); }); }
+
+/* ---------- Visning ---------- */
+function render() {
+  if (!state.bruger) return renderLogin();
+  const b = state.bruger, tabs = TABS[b.rolle];
+  const tabKnapper = tabs.map(([k, t]) => `<button class="tab ${state.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${t}</button>`).join('');
+  const indhold = {vagter: visVagter, mine: visMine, kalender: visKalender, opret: visOpret, brobyggere: visBrobyggere, eksport: visEksport}[state.tab]();
+  const fokus = document.activeElement?.id;
+  app.innerHTML = `
+    ${store.demo ? `<div class="demo-bånd">Demo-tilstand – fiktive data, gemt kun i denne browser. <button class="lnk" data-act="nulstil-demo">Nulstil demo</button></div>` : ''}
+    <header class="top"><div class="top-in">
+      <div class="brand">${LOGO}<div>Vagtplan<small>${b.rolle === 'raadgiver' ? 'Rådgiver' : 'Brobygger'}</small></div></div>
+      <nav class="tabs" aria-label="Hovedmenu">${tabKnapper}</nav>
+      <div class="mig"><div class="av" aria-hidden="true">${h(initialer(b.navn))}</div><div class="navn-t"><b>${h(b.navn)}</b></div>
+        <button class="btn sek lille" data-act="logud">Log ud</button></div>
+    </div></header>
+    <main>${indhold}</main>
+    <nav class="bund" aria-label="Hovedmenu">${tabKnapper}</nav>
+    ${state.modal ? state.modal() : ''}`;
+  if (fokus) document.getElementById(fokus)?.focus();
+  if (state.tab === 'opret') opdaterOpretPreview();
+}
+const LOGO = `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2F55A4"/><rect x="8" y="10" width="16" height="13" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 14.5h16M12 8v4M20 8v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="m13 18.5 2 2 4-4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function renderLogin() {
+  const L = state.login;
+  const demo = store.demo ? `<div class="demo-boks"><b>Demo-tilstand</b><span>Prøv appen med fiktive data. Koden er altid <b>123456</b>.</span>
+    <div class="r"><button class="btn sek lille" data-act="demo-login" data-email="maja@demo.dk">Prøv som brobygger</button>
+    <button class="btn sek lille" data-act="demo-login" data-email="linda@demo.dk">Prøv som rådgiver</button></div></div>` : '';
+  app.innerHTML = `<div class="login"><div class="login-kort">
+    <div class="brand">${LOGO}<div>Vagtplan<small>Brobyggernes rådighedsvagter</small></div></div>
+    ${L.inaktiv ? `<div class="boks">Din adgang er ikke aktiv længere. Kontakt din rådgiver, hvis det er en fejl.</div>` : ''}
+    ${L.trin === 'email' ? `
+      <div><h1>Log ind</h1><p class="muted" style="margin:6px 0 0">Skriv din e-mail. Vi sender dig en kode – du skal ikke huske nogen adgangskode.</p></div>
+      <form data-form="login-email">
+        <label class="f">E-mail<input class="inp" id="login-email" type="email" name="email" autocomplete="email" required value="${h(L.email)}"></label>
+        <button class="btn" type="submit">Send kode</button>
+      </form>` : `
+      <div><h1>Tjek din mail</h1><p class="muted" style="margin:6px 0 0">Vi har sendt en kode til <b>${h(L.email)}</b>. Skriv koden her – eller klik på linket i mailen.</p></div>
+      <form data-form="login-kode">
+        <label class="f">Kode<input class="inp kode-inp" id="login-kode" name="kode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+        <button class="btn" type="submit">Log ind</button>
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap" class="lille-t">
+          <button class="lnk" type="button" data-act="login-tilbage">Brug en anden e-mail</button>
+          <button class="lnk" type="button" data-act="login-igen">Send ny kode</button></div>
+      </form>`}
+    ${demo}
+  </div></div>`;
+  document.getElementById(L.trin === 'email' ? 'login-email' : 'login-kode')?.focus();
+}
+
+function pladsLinje(v) {
+  const ledige = Math.max(v.pladser - v.antal_tilmeldt, 0);
+  return `<div class="plads"><span class="bar"><i style="width:${Math.min(100, v.antal_tilmeldt / v.pladser * 100)}%"></i></span>
+    ${ledige ? `${ledige} af ${v.pladser} ${v.pladser === 1 ? 'plads' : 'pladser'} ledig${ledige === 1 ? '' : 'e'}` : 'Alle pladser er taget'}</div>`;
+}
+function vagtKort(v, mine) {
+  const min = v.tilmeldte.some(t => t.bruger_id === state.bruger.id);
+  const fuld = v.antal_tilmeldt >= v.pladser;
+  const knap = min
+    ? `<span class="mærke">✓ Du har vagten</span><button class="btn fare lille" data-act="afmeld" data-id="${v.id}">Afmeld</button>`
+    : fuld ? `<span class="fuld-t">Fuld</span>`
+    : `<button class="btn" data-act="tag" data-id="${v.id}">Tag vagten</button>`;
+  return `<article class="vagt ${min ? 'min' : ''}">
+    <div class="dato"><span>${h(fDato(v.start_tid, {weekday: 'short'}).replace('.', ''))}</span><b>${h(fDato(v.start_tid, {day: 'numeric'}))}</b><span>${h(fDato(v.start_tid, {month: 'short'}).replace('.', ''))}</span></div>
+    <div class="info"><h3>${h(v.titel)}</h3>
+      <div class="linje">${fTid(v.start_tid)}–${fTid(v.slut_tid)}${v.sted ? ' · ' + h(v.sted) : ''}</div>
+      ${v.beskrivelse ? `<div class="besk">${h(v.beskrivelse)}</div>` : ''}
+      ${mine ? '' : pladsLinje(v)}</div>
+    <div class="handling">${knap}</div></article>`;
+}
+function grupperUger(liste, fn) {
+  let ud = '', uge = null;
+  for (const v of liste) {
+    const k = dagKey(v.start_tid), u = isoUge(k) + '-' + k.slice(0, 4);
+    if (u !== uge) {
+      uge = u; const man = keyPlus(k, -ugedag(k));
+      ud += `<h2 class="uge">Uge ${isoUge(k)} · ${keyDato(man, {day: 'numeric', month: 'short'})} – ${keyDato(keyPlus(man, 6), {day: 'numeric', month: 'short'})}</h2>`;
+    }
+    ud += fn(v);
+  }
+  return ud;
+}
+function visVagter() {
+  const nu = new Date().toISOString();
+  let liste = state.vagter.filter(v => v.start_tid > nu);
+  if (state.kunLedige) liste = liste.filter(v => v.antal_tilmeldt < v.pladser && !v.tilmeldte.some(t => t.bruger_id === state.bruger.id));
+  const antalMine = state.vagter.filter(v => v.start_tid > nu && v.tilmeldte.some(t => t.bruger_id === state.bruger.id)).length;
+  return `<div class="hoved"><div><h1>Hej ${h(fornavn(state.bruger.navn))}</h1>
+      <p>Vælg de rådighedsvagter, du kan tage. Du har ${antalMine} kommende ${antalMine === 1 ? 'vagt' : 'vagter'}.</p></div>
+    <div class="filter"><button class="chip ${state.kunLedige ? '' : 'on'}" data-act="ledige" data-v="0">Alle</button>
+      <button class="chip ${state.kunLedige ? 'on' : ''}" data-act="ledige" data-v="1">Kun ledige</button></div></div>
+    <div class="vagter">${liste.length ? grupperUger(liste, v => vagtKort(v)) : `<div class="tom-tilstand panel">Der er ingen ${state.kunLedige ? 'ledige ' : ''}vagter lige nu.</div>`}</div>`;
+}
+function mineKommende() {
+  const nu = new Date().toISOString();
+  return state.vagter.filter(v => v.slut_tid > nu && v.tilmeldte.some(t => t.bruger_id === state.bruger.id));
+}
+function visMine() {
+  const liste = mineKommende();
+  return `<div class="hoved"><div><h1>Mine vagter</h1><p>${liste.length ? `Du har ${liste.length} kommende ${liste.length === 1 ? 'vagt' : 'vagter'}.` : 'Du har ingen kommende vagter.'}</p></div>
+    ${liste.length ? `<button class="btn" data-act="ics-mine">📅 Tilføj til min kalender</button>` : ''}</div>
+    ${liste.length ? `<p class="muted lille-t" style="margin:-6px 0 16px">Knappen henter en kalenderfil med dine vagter. Åbn den, så lægges vagterne i din kalender (Outlook, Google, iPhone). Har du taget nye vagter, så hent filen igen.</p>` : ''}
+    <div class="vagter">${liste.length ? grupperUger(liste, v => vagtKort(v, true)) : `<div class="tom-tilstand panel">Find en vagt under <button class="lnk" data-act="tab" data-tab="vagter">Rådighedsvagter</button>.</div>`}</div>`;
+}
+
+/* --- Rådgiver: kalender --- */
+function visKalender() {
+  const [y, m] = state.maaned.split('-').map(Number);
+  const titel = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('da-DK', {timeZone: 'UTC', month: 'long', year: 'numeric'});
+  const top = `<div class="kal-top">
+    <button class="btn sek lille" data-act="mdr" data-n="-1" aria-label="Forrige måned">‹</button>
+    <h2>${h(titel)}</h2>
+    <button class="btn sek lille" data-act="mdr" data-n="1" aria-label="Næste måned">›</button>
+    <button class="btn sek lille" data-act="mdr" data-n="0">I dag</button>
+    <span style="flex:1"></span>
+    <div class="filter"><button class="chip ${state.visning === 'maaned' ? 'on' : ''}" data-act="visning" data-v="maaned">Måned</button>
+      <button class="chip ${state.visning === 'liste' ? 'on' : ''}" data-act="visning" data-v="liste">Liste</button></div>
+    <button class="btn lille" data-act="ny-vagt">+ Ny vagt</button></div>`;
+  const total = state.vagter.filter(v => dagKey(v.start_tid).slice(0, 7) === state.maaned);
+  const ledige = total.reduce((s, v) => s + Math.max(v.pladser - v.antal_tilmeldt, 0), 0);
+  const sum = `<p class="muted" style="margin:-4px 0 12px">${total.length} vagter i måneden · ${ledige} ledige pladser</p>`;
+  return `<div class="hoved"><div><h1>Samlet vagtplan</h1></div></div>${top}${sum}${state.visning === 'maaned' ? kalGitter() : kalListe()}
+    <div class="forklaring"><span><i style="background:var(--tom)"></i>Ingen tilmeldt</span><span><i style="background:var(--del)"></i>Delvist besat</span><span><i style="background:var(--ok)"></i>Fuldt besat</span></div>`;
+}
+function kalGitter() {
+  const [start, slut] = gitterInterval(state.maaned);
+  const pr = {};
+  for (const v of state.vagter) (pr[dagKey(v.start_tid)] ||= []).push(v);
+  let html = '<div class="gitter">' + ['man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn'].map(d => `<div class="ud">${d}</div>`).join('');
+  const idag = idagKey();
+  for (let k = start; k < slut; k = keyPlus(k, 1)) {
+    const vs = pr[k] || [];
+    html += `<div class="dag ${k.slice(0, 7) !== state.maaned ? 'anden' : ''} ${k === idag ? 'idag' : ''}" data-act="ny-paa-dag" data-dato="${k}" title="Klik for at oprette en vagt denne dag">
+      <span class="nr">${+k.slice(8)}</span>
+      ${vs.map(v => `<button class="v-chip ${statusAf(v)}" data-act="aabn-vagt" data-id="${v.id}" title="${h(v.titel)} – ${v.tilmeldte.map(t => t.navn).join(', ') || 'ingen tilmeldt'}">
+        <b>${fTid(v.start_tid)} · ${v.antal_tilmeldt}/${v.pladser}</b><span>${h(v.titel)}</span></button>`).join('')}</div>`;
+  }
+  return html + '</div>';
+}
+function kalListe() {
+  if (!state.vagter.length) return `<div class="panel tom-tilstand">Ingen vagter i perioden. <button class="lnk" data-act="ny-vagt">Opret vagter</button></div>`;
+  let forrige = '';
+  const rk = state.vagter.map(v => {
+    const k = dagKey(v.start_tid), ny = k !== forrige; forrige = k;
+    const st = statusAf(v);
+    return `<tr class="klik ${ny ? 'dag-ny' : ''}" data-act="aabn-vagt" data-id="${v.id}">
+      <td style="white-space:nowrap">${ny ? `<b>${h(fDato(v.start_tid, {weekday: 'short', day: 'numeric', month: 'short'}))}</b>` : ''}</td>
+      <td style="white-space:nowrap">${fTid(v.start_tid)}–${fTid(v.slut_tid)}</td>
+      <td>${h(v.titel)}${v.sted ? `<div class="muted lille-t">${h(v.sted)}</div>` : ''}</td>
+      <td><span class="status ${st}">${v.antal_tilmeldt}/${v.pladser}</span></td>
+      <td>${v.tilmeldte.map(t => h(t.navn)).join(', ') || '<span class="muted">–</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Dato</th><th>Tid</th><th>Vagt</th><th>Besat</th><th>Brobyggere</th></tr></thead><tbody>${rk}</tbody></table></div>`;
+}
+
+/* --- Rådgiver: vagt-detalje (modal) --- */
+function vagtModal(id) {
+  return () => {
+    const v = state.vagter.find(v => v.id === id);
+    if (!v) return '';
+    const startet = new Date(v.start_tid) <= new Date();
+    const kandidater = state.profiler.filter(p => p.aktiv && p.rolle === 'brobygger' && !v.tilmeldte.some(t => t.bruger_id === p.id));
+    return `<div class="modal-bg" data-luk-bg><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-titel">
+      <div class="modal-hd"><div><h2 id="m-titel">${h(v.titel)}</h2>
+        <div class="muted">${h(fLang(v.start_tid))} · ${fTid(v.start_tid)}–${fTid(v.slut_tid)}${v.sted ? ' · ' + h(v.sted) : ''}</div></div>
+        <button class="x" data-act="luk" aria-label="Luk">×</button></div>
+      <div><h3 style="font-size:15px;margin-bottom:4px">Tilmeldt (${v.antal_tilmeldt}/${v.pladser})</h3>
+        ${v.tilmeldte.length ? v.tilmeldte.map(t => `<div class="person"><div class="av">${h(initialer(t.navn))}</div>
+          <div class="n">${h(t.navn)}<small>${h(t.email)}</small></div>
+          <button class="btn fare lille" data-act="fjern-tilm" data-id="${v.id}" data-bruger="${t.bruger_id}">Fjern</button></div>`).join('')
+          : '<p class="muted" style="margin:4px 0">Ingen har taget vagten endnu.</p>'}
+        ${kandidater.length ? `<div style="display:flex;gap:8px;margin-top:10px">
+          <select class="inp" id="tilfoej-bb" aria-label="Vælg brobygger"><option value="">Sæt en brobygger på…</option>${kandidater.map(p => `<option value="${p.id}">${h(p.navn)}</option>`).join('')}</select>
+          <button class="btn sek" data-act="tilfoej-tilm" data-id="${v.id}">Tilføj</button></div>
+          <p class="muted lille-t" style="margin:6px 0 0">Kun brobyggere, der har logget ind mindst én gang, kan vælges.</p>` : ''}
+      </div>
+      <form data-form="ret-vagt" data-id="${v.id}" class="gr boks">
+        <h3 style="font-size:15px">Ret vagten</h3>
+        ${vagtFelter({titel: v.titel, sted: v.sted, beskrivelse: v.beskrivelse, dato: dagKey(v.start_tid), fra: tidKey(v.start_tid), til: tidKey(v.slut_tid), pladser: v.pladser})}
+        <div class="form-fod"><button class="btn" type="submit">Gem ændringer</button></div>
+      </form>
+      <div class="form-fod">
+        <button class="btn fare" data-act="slet-vagt" data-id="${v.id}">Slet vagten</button>
+        ${v.serie && !startet ? `<button class="btn fare" data-act="slet-serie" data-id="${v.id}">Slet denne og senere i serien</button>` : ''}
+      </div></div></div>`;
+  };
+}
+function vagtFelter(v) {
+  return `<label class="f">Titel<input class="inp" name="titel" required maxlength="120" value="${h(v.titel)}" placeholder="fx Rådighed – aften"></label>
+    <label class="f">Sted <span class="muted" style="font-weight:400">(valgfrit)</span><input class="inp" name="sted" maxlength="200" value="${h(v.sted)}" placeholder="fx Telefonvagt eller adresse"></label>
+    <div class="gr gr-3">
+      <label class="f">Dato<input class="inp" type="date" name="dato" required value="${h(v.dato)}"></label>
+      <label class="f">Fra<input class="inp" type="time" name="fra" required value="${h(v.fra)}"></label>
+      <label class="f">Til<input class="inp" type="time" name="til" required value="${h(v.til)}"></label></div>
+    <label class="f">Antal brobyggere på vagten<input class="inp" type="number" name="pladser" min="1" max="50" required value="${h(v.pladser)}"></label>
+    <label class="f">Beskrivelse <span class="muted" style="font-weight:400">(valgfrit – ingen personoplysninger)</span><textarea class="inp" name="beskrivelse" maxlength="1000">${h(v.beskrivelse)}</textarea></label>`;
+}
+function laesVagtForm(f) {
+  const d = Object.fromEntries(new FormData(f));
+  const start = lokal(d.dato, d.fra);
+  let slut = lokal(d.dato, d.til);
+  if (slut <= start) slut = lokal(keyPlus(d.dato, 1), d.til); // vagt over midnat
+  return {d, felter: {titel: d.titel.trim(), sted: (d.sted || '').trim() || null, beskrivelse: (d.beskrivelse || '').trim() || null,
+    start_tid: start.toISOString(), slut_tid: slut.toISOString(), pladser: Math.max(1, Math.min(50, parseInt(d.pladser, 10) || 1))}};
+}
+
+/* --- Rådgiver: opret --- */
+function visOpret() {
+  const dato = state.opretDato || keyPlus(idagKey(), 1);
+  return `<div class="hoved"><div><h1>Opret rådighedsvagter</h1><p>Opret én vagt eller en hel række, fx hver tirsdag frem til sommerferien.</p></div></div>
+    <div class="to-kol"><form class="panel gr" data-form="opret-vagt" id="opret-form">
+      ${vagtFelter({titel: '', sted: '', beskrivelse: '', dato, fra: '17:00', til: '20:00', pladser: 2})}
+      <div class="boks gr">
+        <label class="f">Gentag<select class="inp" name="gentag">
+          <option value="0">Ingen gentagelse</option><option value="1">Hver uge</option><option value="2">Hver 2. uge</option><option value="d">Hver hverdag (man–fre)</option></select></label>
+        <label class="f">Til og med<input class="inp" type="date" name="tilmed" value="${keyPlus(dato, 7 * 8)}"></label>
+      </div>
+      <div class="form-fod"><button class="btn" type="submit" id="opret-knap">Opret</button><span class="muted lille-t" id="opret-info"></span></div>
+    </form>
+    <div class="panel"><h3 style="font-size:15px;margin-bottom:8px">Sådan virker det</h3>
+      <ul class="muted" style="margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:6px">
+        <li>Brobyggerne ser alle kommende vagter og trykker <b>Tag vagten</b>.</li>
+        <li>Når alle pladser er taget, vises vagten som fuld.</li>
+        <li>Brobyggere kan afmelde sig, indtil vagten starter. Du kan altid rette, fjerne og tilføje folk i <b>Kalender</b>.</li>
+        <li>Gentagne vagter hænger sammen som en serie, så du kan slette resten af serien på én gang.</li>
+      </ul></div></div>`;
+}
+function byggeVagter(form) {
+  const {d, felter} = laesVagtForm(form);
+  if (!d.dato || !d.fra || !d.til) return {fejl: 'Udfyld dato og tid.'};
+  const varighed = new Date(felter.slut_tid) - new Date(felter.start_tid);
+  const dage = [];
+  if (d.gentag === '0') dage.push(d.dato);
+  else {
+    if (!d.tilmed || d.tilmed < d.dato) return {fejl: 'Vælg en slutdato efter startdatoen.'};
+    for (let k = d.dato, i = 0; k <= d.tilmed && i < 800; k = keyPlus(k, 1), i++) {
+      const diff = Math.round((new Date(k) - new Date(d.dato)) / 864e5);
+      if (d.gentag === 'd' ? ugedag(k) < 5 : diff % (7 * +d.gentag) === 0) dage.push(k);
+    }
+  }
+  if (dage.length > 200) return {fejl: `Det bliver ${dage.length} vagter – maks. 200 ad gangen.`};
+  const serie = dage.length > 1 ? uid() : null;
+  return {liste: dage.map(k => {
+    const s = lokal(k, d.fra);
+    return {...felter, start_tid: s.toISOString(), slut_tid: new Date(s.getTime() + varighed).toISOString(), serie};
+  })};
+}
+function opdaterOpretPreview() {
+  const f = document.getElementById('opret-form'); if (!f) return;
+  const r = byggeVagter(f), info = document.getElementById('opret-info'), knap = document.getElementById('opret-knap');
+  if (r.fejl) { info.textContent = r.fejl; knap.disabled = true; return; }
+  knap.disabled = false;
+  knap.textContent = r.liste.length === 1 ? 'Opret vagt' : `Opret ${r.liste.length} vagter`;
+  info.textContent = r.liste.length > 1 ? `Første ${fDato(r.liste[0].start_tid, {day: 'numeric', month: 'short'})}, sidste ${fDato(r.liste.at(-1).start_tid, {day: 'numeric', month: 'short', year: 'numeric'})}` : '';
+}
+
+/* --- Rådgiver: brobyggere --- */
+function visBrobyggere() {
+  const prof = Object.fromEntries(state.profiler.map(p => [p.email, p]));
+  const kommende = {};
+  for (const v of state.vagter) for (const t of v.tilmeldte) kommende[t.bruger_id] = (kommende[t.bruger_id] || 0) + 1;
+  const rk = state.inviterede.map(i => {
+    const p = prof[i.email], mig = i.email === state.bruger.email;
+    return `<tr><td><b>${h(i.navn)}</b><div class="muted lille-t">${h(i.email)}</div></td>
+      <td><select class="inp" style="min-height:36px;padding:6px 8px;width:auto" data-chg="rolle" data-email="${h(i.email)}" ${mig ? 'disabled' : ''} aria-label="Rolle for ${h(i.navn)}">
+        <option value="brobygger" ${i.rolle === 'brobygger' ? 'selected' : ''}>Brobygger</option>
+        <option value="raadgiver" ${i.rolle === 'raadgiver' ? 'selected' : ''}>Rådgiver</option></select></td>
+      <td>${p ? '<span class="status fuld">Har logget ind</span>' : '<span class="status del">Afventer første login</span>'}</td>
+      <td>${p && i.rolle === 'brobygger' ? (kommende[p.id] || 0) : '<span class="muted">–</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn sek lille" data-act="kopier-inv" data-email="${h(i.email)}">Kopiér invitation</button>
+        ${mig ? '' : `<button class="btn fare lille" data-act="fjern-inv" data-email="${h(i.email)}">Fjern adgang</button>`}</td></tr>`;
+  }).join('');
+  return `<div class="hoved"><div><h1>Brobyggere og adgang</h1><p>Kun personer på listen kan logge ind. Login sker med en kode på e-mail.</p></div></div>
+    <div class="to-kol" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+      <div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Navn</th><th>Rolle</th><th>Status</th><th>Kommende vagter</th><th></th></tr></thead>
+        <tbody>${rk || '<tr><td colspan="5" class="muted">Ingen endnu.</td></tr>'}</tbody></table></div>
+      <form class="panel gr" data-form="inviter"><h3 style="font-size:16px">Giv adgang</h3>
+        <label class="f">Navn<input class="inp" name="navn" required maxlength="120"></label>
+        <label class="f">E-mail<input class="inp" name="email" type="email" required></label>
+        <label class="f">Rolle<select class="inp" name="rolle"><option value="brobygger">Brobygger</option><option value="raadgiver">Rådgiver</option></select></label>
+        <button class="btn" type="submit">Giv adgang</button>
+        <p class="muted lille-t" style="margin:0">Der sendes ikke automatisk en mail. Brug <b>Kopiér invitation</b> og send teksten til personen.</p>
+      </form></div>`;
+}
+
+/* --- Rådgiver: eksport --- */
+function visEksport() {
+  const idag = idagKey();
+  return `<div class="hoved"><div><h1>Eksport</h1><p>Hent hele vagtplanen for en periode – til Outlook eller Excel.</p></div></div>
+    <div class="to-kol"><form class="panel gr" data-form="eksport" id="eksport-form">
+      <div class="gr gr-2"><label class="f">Fra<input class="inp" type="date" name="fra" required value="${idag}"></label>
+        <label class="f">Til og med<input class="inp" type="date" name="til" required value="${keyPlus(idag, 90)}"></label></div>
+      <div class="form-fod"><button class="btn" type="submit" name="type" value="ics">📅 Hent til Outlook (.ics)</button>
+        <button class="btn sek" type="submit" name="type" value="csv">Hent til Excel (.csv)</button></div>
+    </form>
+    <div class="panel"><h3 style="font-size:15px;margin-bottom:8px">Til Outlook</h3>
+      <ol class="muted" style="margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:6px">
+        <li>Hent filen og dobbeltklik på den – eller i Outlook på nettet: <b>Kalender → Tilføj kalender → Upload fra fil</b>.</li>
+        <li>Vælg hvilken kalender vagterne skal i. Hver vagt viser antal besatte pladser og navnene på brobyggerne.</li>
+        <li>Filen er et øjebliksbillede. Den altid opdaterede plan ses her i appen under <b>Kalender</b>.</li>
+      </ol></div></div>`;
+}
+
+/* ---------- Handlinger ---------- */
+const A = {
+  async tab(el) { state.tab = el.dataset.tab; state.opretDato = null; scrollTo(0, 0); await genindlaes(); },
+  async logud() { await store.logUd(); state.bruger = null; state.login = {trin: 'email', email: ''}; render(); },
+  'nulstil-demo'() { if (confirm('Nulstil demo-data?')) { store.nulstil(); location.reload(); } },
+  async 'demo-login'(el) { await travl(async () => { await store.verificer(el.dataset.email, '123456'); await efterLogin(); }); },
+  'login-tilbage'() { state.login = {trin: 'email', email: state.login.email}; render(); },
+  async 'login-igen'() { await travl(async () => { await store.sendKode(state.login.email); toast('Ny kode sendt.'); }); },
+  async tag(el) {
+    await travl(async () => { await store.tilmeld(el.dataset.id, state.bruger.id); toast('Vagten er din. Tak!'); });
+    await genindlaes();
+  },
+  async afmeld(el) {
+    const v = state.vagter.find(v => v.id === el.dataset.id);
+    if (!confirm(`Afmeld dig ${v ? fLang(v.start_tid) + ' kl. ' + fTid(v.start_tid) : 'vagten'}?`)) return;
+    await travl(async () => { await store.afmeld(el.dataset.id, state.bruger.id); toast('Du er afmeldt.'); });
+    await genindlaes();
+  },
+  ledige(el) { state.kunLedige = el.dataset.v === '1'; render(); },
+  'ics-mine'() {
+    const liste = mineKommende();
+    hentFil('mine-brobyggervagter.ics', lavIcs('Mine brobyggervagter', liste.map(v => ({
+      uid: `vagt-${v.id}@brobygger-vagtplan`, start: v.start_tid, slut: v.slut_tid, titel: 'Brobygger: ' + v.titel,
+      sted: v.sted, beskrivelse: v.beskrivelse, alarm: true}))), 'text/calendar;charset=utf-8');
+    toast('Kalenderfilen er hentet – åbn den for at tilføje vagterne.');
+  },
+  async mdr(el) {
+    const n = +el.dataset.n;
+    if (n === 0) state.maaned = idagKey().slice(0, 7);
+    else { const [y, m] = state.maaned.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); state.maaned = d.toISOString().slice(0, 7); }
+    await genindlaes();
+  },
+  visning(el) { state.visning = el.dataset.v; render(); },
+  'ny-vagt'() { state.tab = 'opret'; state.opretDato = null; render(); },
+  'ny-paa-dag'(el) { state.tab = 'opret'; state.opretDato = el.dataset.dato; render(); scrollTo(0, 0); },
+  'aabn-vagt'(el) { state.modal = vagtModal(el.dataset.id); render(); },
+  luk() { state.modal = null; render(); },
+  async 'fjern-tilm'(el) {
+    await travl(async () => { await store.afmeld(el.dataset.id, el.dataset.bruger); await hent(); render(); toast('Fjernet fra vagten.'); });
+  },
+  async 'tilfoej-tilm'(el) {
+    const b = document.getElementById('tilfoej-bb')?.value; if (!b) return toast('Vælg en brobygger først.', true);
+    await travl(async () => { await store.tilmeld(el.dataset.id, b); await hent(); render(); toast('Tilføjet.'); });
+  },
+  async 'slet-vagt'(el) {
+    if (!confirm('Slet vagten? Tilmeldte brobyggere fjernes også.')) return;
+    await travl(async () => { await store.sletVagter([el.dataset.id]); state.modal = null; await hent(); render(); toast('Vagten er slettet.'); });
+  },
+  async 'slet-serie'(el) {
+    const v = state.vagter.find(v => v.id === el.dataset.id); if (!v) return;
+    await travl(async () => {
+      const ids = await store.serieIds(v.serie, v.start_tid);
+      if (!confirm(`Slet ${ids.length} vagter (denne og alle senere i serien)?`)) return;
+      await store.sletVagter(ids); state.modal = null; await hent(); render(); toast(`${ids.length} vagter slettet.`);
+    });
+  },
+  async 'kopier-inv'(el) {
+    const i = state.inviterede.find(i => i.email === el.dataset.email);
+    const url = CFG.appUrl || location.href.split(/[?#]/)[0];
+    const tekst = `Hej ${fornavn(i.navn)}\n\nDu har nu adgang til vagtplanen, hvor du kan skrive dig på rådighedsvagter:\n${url}\n\nLog ind med din e-mail (${i.email}). Du får en kode på mail – der er ingen adgangskode.\n`;
+    try { await navigator.clipboard.writeText(tekst); toast('Invitationen er kopieret – sæt den ind i en mail eller SMS.'); }
+    catch { prompt('Kopiér teksten:', tekst); }
+  },
+  async 'fjern-inv'(el) {
+    if (!confirm(`Fjern adgangen for ${el.dataset.email}? Personen kan ikke længere logge ind. Tidligere vagter bevares.`)) return;
+    await travl(async () => { await store.fjernInvitation(el.dataset.email); await hent(); render(); toast('Adgangen er fjernet.'); });
+  },
+};
+const FORMS = {
+  async 'login-email'(f) {
+    const email = f.email.value.trim().toLowerCase();
+    await travl(async () => { await store.sendKode(email); state.login = {trin: 'kode', email}; render(); });
+  },
+  async 'login-kode'(f) {
+    await travl(async () => { await store.verificer(state.login.email, f.kode.value.trim()); await efterLogin(); });
+  },
+  async 'opret-vagt'(f) {
+    const r = byggeVagter(f); if (r.fejl) return toast(r.fejl, true);
+    await travl(async () => {
+      await store.opretVagter(r.liste);
+      toast(r.liste.length === 1 ? 'Vagten er oprettet.' : `${r.liste.length} vagter er oprettet.`);
+      state.maaned = dagKey(r.liste[0].start_tid).slice(0, 7); state.tab = 'kalender'; state.opretDato = null;
+      await hent(); render();
+    });
+  },
+  async 'ret-vagt'(f) {
+    const {felter} = laesVagtForm(f);
+    await travl(async () => { await store.retVagt(f.dataset.id, felter); await hent(); render(); toast('Ændringerne er gemt.'); });
+  },
+  async inviter(f) {
+    const r = {navn: f.navn.value.trim(), email: f.email.value.trim().toLowerCase(), rolle: f.rolle.value};
+    await travl(async () => { await store.inviter(r); await hent(); render(); toast(`${r.navn} har nu adgang. Husk at sende invitationen.`); });
+  },
+  async eksport(f, knap) {
+    const fra = f.fra.value, til = f.til.value, type = knap?.value || 'ics';
+    if (!fra || !til || til < fra) return toast('Vælg en gyldig periode.', true);
+    await travl(async () => {
+      const vs = await store.vagter(lokal(fra).toISOString(), lokal(keyPlus(til, 1)).toISOString());
+      if (!vs.length) return toast('Der er ingen vagter i perioden.', true);
+      const navn = `vagtplan_${fra}_til_${til}`;
+      if (type === 'ics') {
+        hentFil(navn + '.ics', lavIcs('Brobygger vagtplan', vs.map(v => ({
+          uid: `plan-${v.id}@brobygger-vagtplan`, start: v.start_tid, slut: v.slut_tid,
+          titel: `${v.titel} (${v.antal_tilmeldt}/${v.pladser})`, sted: v.sted,
+          beskrivelse: (v.tilmeldte.length ? 'Brobyggere:\n' + v.tilmeldte.map(t => '- ' + t.navn).join('\n') : 'Ingen brobyggere tilmeldt endnu.')
+            + (v.beskrivelse ? '\n\n' + v.beskrivelse : '')}))), 'text/calendar;charset=utf-8');
+      } else {
+        const rk = [['Dato', 'Ugedag', 'Start', 'Slut', 'Vagt', 'Sted', 'Pladser', 'Ledige', 'Brobygger', 'E-mail']];
+        for (const v of vs) {
+          const fast = [dagKey(v.start_tid), fDato(v.start_tid, {weekday: 'long'}), tidKey(v.start_tid), tidKey(v.slut_tid), v.titel, v.sted || '', v.pladser, Math.max(v.pladser - v.antal_tilmeldt, 0)];
+          if (!v.tilmeldte.length) rk.push([...fast, '', '']);
+          for (const t of v.tilmeldte) rk.push([...fast, t.navn, t.email]);
+        }
+        hentFil(navn + '.csv', '\uFEFF' + rk.map(r => r.map(csvFelt).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+      }
+      toast(`${vs.length} vagter eksporteret.`);
+    });
+  },
+};
+async function efterLogin() {
+  const s = await store.session();
+  if (!s) { state.bruger = null; return render(); }
+  if (s.inaktiv) { await store.logUd(); state.bruger = null; state.login = {trin: 'email', email: '', inaktiv: true}; return render(); }
+  const skift = state.bruger?.id !== s.id;
+  state.bruger = s;
+  if (skift || !TABS[s.rolle].some(([k]) => k === state.tab)) state.tab = TABS[s.rolle][0][0];
+  state.modal = null;
+  await hent(); render();
+}
+
+/* ---------- Hændelser ---------- */
+document.addEventListener('click', e => {
+  if (e.target.matches('[data-luk-bg]')) { state.modal = null; return render(); }
+  const el = e.target.closest('[data-act]');
+  if (!el || !A[el.dataset.act]) return;
+  if (el.dataset.act === 'ny-paa-dag' && e.target.closest('.v-chip')) return;
+  e.preventDefault();
+  A[el.dataset.act](el, e);
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-form]'); if (!f || !FORMS[f.dataset.form]) return;
+  e.preventDefault();
+  FORMS[f.dataset.form](f, e.submitter);
+});
+document.addEventListener('input', e => { if (e.target.closest('#opret-form')) opdaterOpretPreview(); });
+document.addEventListener('change', async e => {
+  const el = e.target;
+  if (el.closest('#opret-form')) opdaterOpretPreview();
+  if (el.dataset.chg === 'rolle') {
+    await travl(async () => { await store.retInvitation(el.dataset.email, {rolle: el.value}); await hent(); render(); toast('Rollen er ændret.'); });
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) { state.modal = null; render(); } });
+// Hold planen frisk: hent igen når fanen bliver synlig og hvert 2. minut
+async function stilleOpdatering() {
+  if (!state.bruger || state.modal || state.travl || document.hidden || ['opret', 'eksport'].includes(state.tab)) return;
+  if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  try { await hent(); render(); } catch (e) { console.warn(e); }
+}
+document.addEventListener('visibilitychange', stilleOpdatering);
+setInterval(stilleOpdatering, 120000);
+
+/* ---------- Start ---------- */
+(async () => {
+  try {
+    store = DEMO ? lavDemoStore() : await lavSupabaseStore();
+    store.onAuth(() => efterLogin().catch(e => toast(fejltekst(e), true)));
+    await efterLogin();
+  } catch (e) {
+    console.error(e);
+    app.innerHTML = `<div class="login"><div class="login-kort"><h1>Kunne ikke starte</h1><p>${h(fejltekst(e))}</p><button class="btn" onclick="location.reload()">Prøv igen</button></div></div>`;
+  }
+})();
+</script>
+</body>
+</html>
