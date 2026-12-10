@@ -125,11 +125,22 @@ table.tab-l{width:100%;border-collapse:collapse;font-size:14px}
 .tab-l tr.klik{cursor:pointer}
 .tab-l tr.klik:hover td{background:#FAFBFD}
 .tab-l tr.dag-ny td{border-top:1px solid var(--line)}
-.status{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px}
+.status{display:inline-block;white-space:nowrap;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px}
 .status.tom{background:var(--tom-50);color:var(--tom)}
 .status.del{background:var(--del-50);color:var(--del)}
 .status.fuld{background:var(--ok-50);color:var(--ok)}
 .tabel-wrap{overflow-x:auto}
+.sort{all:unset;cursor:pointer;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap}
+.sort:hover,.sort.on{color:var(--ink)}
+.sort span{font-size:10px;opacity:.7}
+.adg-boks{margin-bottom:16px;padding:12px}
+.adg-boks summary{list-style:none}
+.adg-boks summary::-webkit-details-marker{display:none}
+.adg-boks[open] summary{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.adg-ny{display:grid;grid-template-columns:1fr 1.3fr auto auto;gap:12px;align-items:end;margin-top:14px}
+.adg-ny p{grid-column:1/-1;margin:0}
+.adg-værktøj{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.adg-soeg{max-width:320px;margin-left:auto}
 .navne{display:flex;flex-wrap:wrap;gap:6px}
 .navn-chip{background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13.5px}
 .modal details summary{cursor:pointer;font-weight:700;font-size:15px}
@@ -162,7 +173,8 @@ table.tab-l{width:100%;border-collapse:collapse;font-size:14px}
   .mig .navn-t{display:none}
   .bund{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
   .bund .tab{flex:1;text-align:center;font-size:13px;padding:10px 4px}
-  .to-kol,.gr-2,.gr-3{grid-template-columns:1fr}
+  .to-kol,.gr-2,.gr-3,.adg-ny{grid-template-columns:1fr}
+  .adg-soeg{max-width:none;margin-left:0}
   .hoved h1{font-size:24px}
   .vagt{flex-wrap:wrap;gap:12px}
   .vagt .handling{flex-direction:row;width:100%;justify-content:flex-end}
@@ -322,7 +334,7 @@ function seedDemo() {
   return {profiler: folk, inviterede, vagter, tilmeldinger: tilm.filter(t => { const k = t.vagt_id + t.bruger_id; if (set.has(k)) return false; set.add(k); return true; })};
 }
 function lavDemoStore() {
-  const KEY = 'vagtplan-demo-v3', SKEY = 'vagtplan-demo-email';
+  const KEY = 'vagtplan-demo-v4', SKEY = 'vagtplan-demo-email';
   let db = JSON.parse(localStorage.getItem(KEY) || 'null') || seedDemo();
   const gem = () => localStorage.setItem(KEY, JSON.stringify(db));
   gem();
@@ -438,12 +450,12 @@ const csvFelt = s => { s = String(s ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.
 const state = {
   bruger: null, tab: null, vagter: [], profiler: [], inviterede: [],
   maaned: idagKey().slice(0, 7), visning: innerWidth < 820 ? 'liste' : 'maaned',
-  kunLedige: false, aabne: new Set(), login: {trin: 'email', email: ''}, opretDato: null, modal: null, travl: false,
+  kunLedige: false, aabne: new Set(), adg: {filter: 'alle', soeg: '', sort: 'navn', retning: 1, nyAaben: false}, login: {trin: 'email', email: ''}, opretDato: null, modal: null, travl: false,
 };
 let store;
 const TABS = {
   brobygger: [['vagter', 'Meld rådighed'], ['mine', 'Min rådighed']],
-  raadgiver: [['kalender', 'Kalender'], ['opret', 'Åbn tidsrum'], ['brobyggere', 'Brobyggere'], ['eksport', 'Eksport']],
+  raadgiver: [['kalender', 'Kalender'], ['opret', 'Åbn tidsrum'], ['brobyggere', 'Adgange'], ['eksport', 'Eksport']],
 };
 
 function toast(tekst, fejl) {
@@ -493,7 +505,7 @@ function render() {
   app.innerHTML = `
     ${store.demo ? `<div class="demo-bånd">Demo-tilstand – fiktive data, gemt kun i denne browser. <button class="lnk" data-act="nulstil-demo">Nulstil demo</button></div>` : ''}
     <header class="top"><div class="top-in">
-      <div class="brand">${LOGO}<div>Rådighedsvagt<small>${b.rolle === 'raadgiver' ? 'Rådgiver' : 'Brobygger'}</small></div></div>
+      <div class="brand">${LOGO}<div>Rådighedsvagt<small>${b.rolle === 'raadgiver' ? 'Medarbejder' : 'Brobygger'}</small></div></div>
       <nav class="tabs" aria-label="Hovedmenu">${tabKnapper}</nav>
       <div class="mig"><div class="av" aria-hidden="true">${h(initialer(b.navn))}</div><div class="navn-t"><b>${h(b.navn)}</b></div>
         <button class="btn sek lille" data-act="logud">Log ud</button></div>
@@ -501,7 +513,7 @@ function render() {
     <main>${indhold}</main>
     <nav class="bund" aria-label="Hovedmenu">${tabKnapper}</nav>
     ${state.modal ? state.modal() : ''}`;
-  if (fokus) document.getElementById(fokus)?.focus();
+  if (fokus) { const el = document.getElementById(fokus); el?.focus(); if (el?.type === 'search') el.setSelectionRange(el.value.length, el.value.length); }
   if (state.tab === 'opret') opdaterOpretPreview();
 }
 const LOGO = `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2F55A4"/><rect x="8" y="10" width="16" height="13" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 14.5h16M12 8v4M20 8v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="m13 18.5 2 2 4-4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -752,33 +764,59 @@ function opdaterOpretPreview() {
   info.textContent = r.liste.length > 1 ? `Første ${fDato(r.liste[0].start_tid, {day: 'numeric', month: 'short'})}, sidste ${fDato(r.liste.at(-1).start_tid, {day: 'numeric', month: 'short', year: 'numeric'})}` : '';
 }
 
-/* --- Rådgiver: brobyggere --- */
+/* --- Rådgiver: adgange (medarbejdere og brobyggere) --- */
+const ROLLER = {brobygger: 'Brobygger', raadgiver: 'Medarbejder'};
+function sorterKnap(felt, tekst) {
+  const a = state.adg, aktiv = a.sort === felt;
+  return `<th><button class="sort ${aktiv ? 'on' : ''}" data-act="adg-sort" data-felt="${felt}" aria-sort="${aktiv ? (a.retning > 0 ? 'ascending' : 'descending') : 'none'}">${tekst} <span aria-hidden="true">${aktiv ? (a.retning > 0 ? '▲' : '▼') : '↕'}</span></button></th>`;
+}
 function visBrobyggere() {
+  const a = state.adg;
   const prof = Object.fromEntries(state.profiler.map(p => [p.email, p]));
   const kommende = {};
   for (const v of state.vagter) for (const t of v.tilmeldte) kommende[t.bruger_id] = (kommende[t.bruger_id] || 0) + 1;
-  const rk = state.inviterede.map(i => {
-    const p = prof[i.email], mig = i.email === state.bruger.email;
+  const alle = state.inviterede.map(i => {
+    const p = prof[i.email];
+    return {...i, logget: !!p, kommende: p && i.rolle === 'brobygger' ? (kommende[p.id] || 0) : -1};
+  });
+  const antal = {alle: alle.length, brobygger: alle.filter(x => x.rolle === 'brobygger').length, raadgiver: alle.filter(x => x.rolle === 'raadgiver').length};
+  const q = a.soeg.trim().toLowerCase();
+  const liste = alle.filter(x => (a.filter === 'alle' || x.rolle === a.filter) && (!q || x.navn.toLowerCase().includes(q) || x.email.includes(q)));
+  const cmp = {
+    navn: (x, y) => x.navn.localeCompare(y.navn, 'da'),
+    rolle: (x, y) => x.rolle.localeCompare(y.rolle) || x.navn.localeCompare(y.navn, 'da'),
+    status: (x, y) => (x.logget - y.logget) || x.navn.localeCompare(y.navn, 'da'),
+    kommende: (x, y) => (x.kommende - y.kommende) || x.navn.localeCompare(y.navn, 'da'),
+  }[a.sort];
+  liste.sort((x, y) => a.retning * cmp(x, y));
+  const rk = liste.map(i => {
+    const mig = i.email === state.bruger.email;
     return `<tr><td><b>${h(i.navn)}</b><div class="muted lille-t">${h(i.email)}</div></td>
       <td><select class="inp" style="min-height:36px;padding:6px 8px;width:auto" data-chg="rolle" data-email="${h(i.email)}" ${mig ? 'disabled' : ''} aria-label="Rolle for ${h(i.navn)}">
-        <option value="brobygger" ${i.rolle === 'brobygger' ? 'selected' : ''}>Brobygger</option>
-        <option value="raadgiver" ${i.rolle === 'raadgiver' ? 'selected' : ''}>Rådgiver</option></select></td>
-      <td>${p ? '<span class="status fuld">Har logget ind</span>' : '<span class="status del">Afventer første login</span>'}</td>
-      <td>${p && i.rolle === 'brobygger' ? (kommende[p.id] || 0) : '<span class="muted">–</span>'}</td>
+        ${Object.entries(ROLLER).map(([k, t]) => `<option value="${k}" ${i.rolle === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td>${i.logget ? '<span class="status fuld">Har logget ind</span>' : '<span class="status del">Afventer første login</span>'}</td>
+      <td>${i.kommende >= 0 ? i.kommende : '<span class="muted">–</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sek lille" data-act="kopier-inv" data-email="${h(i.email)}">Kopiér invitation</button>
         ${mig ? '' : `<button class="btn fare lille" data-act="fjern-inv" data-email="${h(i.email)}">Fjern adgang</button>`}</td></tr>`;
   }).join('');
-  return `<div class="hoved"><div><h1>Brobyggere og adgang</h1><p>Kun personer på listen kan logge ind. Login sker med en kode på e-mail.</p></div></div>
-    <div class="to-kol" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
-      <div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Navn</th><th>Rolle</th><th>Status</th><th>Kommende rådighed</th><th></th></tr></thead>
-        <tbody>${rk || '<tr><td colspan="5" class="muted">Ingen endnu.</td></tr>'}</tbody></table></div>
-      <form class="panel gr" data-form="inviter"><h3 style="font-size:16px">Giv adgang</h3>
-        <label class="f">Navn<input class="inp" name="navn" required maxlength="120"></label>
-        <label class="f">E-mail<input class="inp" name="email" type="email" required></label>
-        <label class="f">Rolle<select class="inp" name="rolle"><option value="brobygger">Brobygger</option><option value="raadgiver">Rådgiver</option></select></label>
-        <button class="btn" type="submit">Giv adgang</button>
-        <p class="muted lille-t" style="margin:0">Der sendes ikke automatisk en mail. Brug <b>Kopiér invitation</b> og send teksten til personen.</p>
-      </form></div>`;
+  const chip = (k, t) => `<button class="chip ${a.filter === k ? 'on' : ''}" data-act="adg-filter" data-v="${k}">${t} (${antal[k]})</button>`;
+  return `<div class="hoved"><div><h1>Adgange</h1><p>Kun personer på listen kan logge ind. Login sker med en kode på e-mail.</p></div></div>
+    <details class="panel adg-boks" id="adg-ny" ${a.nyAaben ? 'open' : ''}><summary class="btn">+ Giv adgang</summary>
+    <form class="adg-ny" data-form="inviter">
+      <label class="f">Navn<input class="inp" name="navn" required maxlength="120"></label>
+      <label class="f">E-mail<input class="inp" name="email" type="email" required></label>
+      <label class="f">Rolle<select class="inp" name="rolle">${Object.entries(ROLLER).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+      <button class="btn" type="submit">Giv adgang</button>
+      <p class="muted lille-t">Der sendes ikke automatisk en mail. Brug <b>Kopiér invitation</b> og send teksten til personen.</p>
+    </form></details>
+    <div class="adg-værktøj">
+      <div class="filter">${chip('alle', 'Alle')}${chip('brobygger', 'Brobyggere')}${chip('raadgiver', 'Medarbejdere')}</div>
+      <input class="inp adg-soeg" id="adg-soeg" type="search" placeholder="Søg på navn eller e-mail" value="${h(a.soeg)}" aria-label="Søg på navn eller e-mail">
+    </div>
+    <div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr>
+      ${sorterKnap('navn', 'Navn')}${sorterKnap('rolle', 'Rolle')}${sorterKnap('status', 'Status')}${sorterKnap('kommende', 'Kommende rådighed')}<th></th></tr></thead>
+      <tbody>${rk || `<tr><td colspan="5" class="muted">${q ? 'Ingen matcher søgningen.' : 'Ingen endnu.'}</td></tr>`}</tbody></table>
+      ${liste.length ? `<p class="muted lille-t" style="margin:8px 10px 2px">Viser ${liste.length} af ${alle.length}</p>` : ''}</div>`;
 }
 
 /* --- Rådgiver: eksport --- */
@@ -817,6 +855,8 @@ const A = {
     await travl(async () => { await store.afmeld(el.dataset.id, state.bruger.id); toast('Din rådighed er trukket tilbage.'); });
     await genindlaes();
   },
+  'adg-filter'(el) { state.adg.filter = el.dataset.v; render(); },
+  'adg-sort'(el) { const a = state.adg, f = el.dataset.felt; a.retning = a.sort === f ? -a.retning : 1; a.sort = f; render(); },
   ledige(el) { state.kunLedige = el.dataset.v === '1'; render(); },
   'ics-mine'() {
     const liste = mineKommende();
@@ -945,7 +985,10 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   FORMS[f.dataset.form](f, e.submitter);
 });
-document.addEventListener('input', e => { if (e.target.closest('#opret-form')) opdaterOpretPreview(); });
+document.addEventListener('input', e => {
+  if (e.target.closest('#opret-form')) opdaterOpretPreview();
+  if (e.target.id === 'adg-soeg') { state.adg.soeg = e.target.value; render(); }
+});
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.closest('#opret-form')) opdaterOpretPreview();
@@ -953,6 +996,7 @@ document.addEventListener('change', async e => {
     await travl(async () => { await store.retInvitation(el.dataset.email, {rolle: el.value}); await hent(); render(); toast('Rollen er ændret.'); });
   }
 });
+document.addEventListener('toggle', e => { if (e.target.id === 'adg-ny') state.adg.nyAaben = e.target.open; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) { state.modal = null; render(); } });
 // Hold planen frisk: hent igen når fanen bliver synlig og hvert 2. minut
 async function stilleOpdatering() {
