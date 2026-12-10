@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2F55A4">
-<title>Vagtplan – brobyggere</title>
+<title>Rådighedsvagt – brobyggere</title>
 <style>
 @font-face{font-family:Figtree;src:url(fonts/figtree-latin.woff2) format('woff2');font-weight:300 900;font-display:swap}
 :root{
@@ -77,6 +77,15 @@ main{max-width:1180px;margin:0 auto;padding:24px clamp(14px,3vw,28px) 90px}
 .vagt .dato span{display:block;font-size:12px;text-transform:uppercase;color:var(--ink2);font-weight:600}
 .vagt .dato b{display:block;font-size:22px}
 .vagt .info{flex:1;min-width:0}
+.vagt .slots{flex:1 1 220px;min-width:0;display:flex;flex-direction:column}
+.slot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line2)}
+.slot:first-child{border-top:0;padding-top:2px}
+.slot:last-child{padding-bottom:2px}
+.slot .tid{color:var(--muted);font-size:14px;margin-left:6px}
+.slot.min b{color:var(--ok)}
+.slot .info{flex:1 1 160px}
+.slot .handling{flex-direction:row;align-items:center;margin-left:auto}
+.vagt:has(.slots){align-items:flex-start}
 .vagt h3{font-size:16px}
 .vagt .linje{color:var(--ink2);font-size:14px}
 .vagt .besk{color:var(--muted);font-size:13.5px;margin-top:2px}
@@ -154,6 +163,7 @@ table.tab-l{width:100%;border-collapse:collapse;font-size:14px}
   .hoved h1{font-size:24px}
   .vagt{flex-wrap:wrap;gap:12px}
   .vagt .handling{flex-direction:row;width:100%;justify-content:flex-end}
+  .slot .handling{width:auto}
   .toast{bottom:84px}
 }
 @media print{.top,.bund,.kal-top .btn,.demo-bånd{display:none}main{padding:0}.panel,.gitter,.vagt{box-shadow:none}}
@@ -213,6 +223,15 @@ function isoUge(k) {
 }
 const idagKey = () => dagKey(new Date());
 const statusAf = v => v.antal_tilmeldt >= v.pladser ? 'fuld' : v.antal_tilmeldt > 0 ? 'del' : 'tom';
+// De to faste tidsrum for rådighedsvagter
+const SLOTS = {f: {navn: 'Formiddag', fra: '08:00', til: '12:00'}, e: {navn: 'Eftermiddag', fra: '12:00', til: '16:00'}};
+const slotAf = v => tidKey(v.start_tid) < '12:00' ? 'f' : 'e';
+const slotNavn = v => SLOTS[slotAf(v)].navn;
+const tidsrum = v => `${fTid(v.start_tid)}–${fTid(v.slut_tid)}`;
+const kortTid = v => `${fTid(v.start_tid).slice(0, 2)}–${fTid(v.slut_tid).slice(0, 2)}`;
+function vagtTider(dato, s) {
+  return {titel: 'Rådighed ' + SLOTS[s].navn.toLowerCase(), start_tid: lokal(dato, SLOTS[s].fra).toISOString(), slut_tid: lokal(dato, SLOTS[s].til).toISOString()};
+}
 
 function fejltekst(e) {
   const m = String(e?.message || e || '');
@@ -283,27 +302,20 @@ function seedDemo() {
   const vagter = [], tilm = [];
   const bb = folk.filter(f => f.rolle === 'brobygger');
   const mandag = keyPlus(idagKey(), -ugedag(idagKey()) - 14);
-  const serier = {a: uid(), b: uid(), c: uid()};
+  const serier = {f: uid(), e: uid()};
   let n = 0;
-  for (let u = 0; u < 10; u++) {
-    const m = keyPlus(mandag, u * 7);
-    const lav = (dagOff, fra, til, titel, sted, pladser, serie, besk) => {
-      const v = {id: uid(), titel, sted, beskrivelse: besk || '', start_tid: lokal(keyPlus(m, dagOff), fra).toISOString(),
-        slut_tid: lokal(keyPlus(m, dagOff), til).toISOString(), pladser, serie, oprettet: new Date().toISOString()};
-      vagter.push(v);
-      const antal = Math.min(pladser, (n++ * 7 + u * 3) % (pladser + 2));
-      for (let i = 0; i < antal; i++) tilm.push({vagt_id: v.id, bruger_id: bb[(n + i * 2) % bb.length].id});
-    };
-    lav(1, '17:00', '20:00', 'Rådighed – aften', 'Frivilligcentret, lokale 2', 3, serier.a, 'Telefon og fremmøde. Nøgle hos receptionen.');
-    lav(3, '09:00', '13:00', 'Rådighed – formiddag', 'Telefonvagt (hjemmefra)', 2, serier.b);
-    if (u % 2 === 0) lav(5, '10:00', '14:00', 'Weekendrådighed', 'Telefonvagt (hjemmefra)', 2, serier.c);
+  for (let u = 0; u < 10; u++) for (let dag = 0; dag < 5; dag++) for (const sl of ['f', 'e']) {
+    const v = {id: uid(), ...vagtTider(keyPlus(mandag, u * 7 + dag), sl), sted: null, beskrivelse: '', pladser: 2, serie: serier[sl], oprettet: new Date().toISOString()};
+    vagter.push(v);
+    const antal = (n++ * 7 + u * 3 + dag) % 4 === 0 ? 0 : (n % 3 === 0 ? 2 : 1);
+    for (let i = 0; i < antal; i++) tilm.push({vagt_id: v.id, bruger_id: bb[(n + i * 2) % bb.length].id});
   }
   // fjern dobbelte tilmeldinger
   const set = new Set();
   return {profiler: folk, inviterede, vagter, tilmeldinger: tilm.filter(t => { const k = t.vagt_id + t.bruger_id; if (set.has(k)) return false; set.add(k); return true; })};
 }
 function lavDemoStore() {
-  const KEY = 'vagtplan-demo-v1', SKEY = 'vagtplan-demo-email';
+  const KEY = 'vagtplan-demo-v2', SKEY = 'vagtplan-demo-email';
   let db = JSON.parse(localStorage.getItem(KEY) || 'null') || seedDemo();
   const gem = () => localStorage.setItem(KEY, JSON.stringify(db));
   gem();
@@ -423,8 +435,8 @@ const state = {
 };
 let store;
 const TABS = {
-  brobygger: [['vagter', 'Rådighedsvagter'], ['mine', 'Mine vagter']],
-  raadgiver: [['kalender', 'Kalender'], ['opret', 'Opret vagter'], ['brobyggere', 'Brobyggere'], ['eksport', 'Eksport']],
+  brobygger: [['vagter', 'Meld rådighed'], ['mine', 'Min rådighed']],
+  raadgiver: [['kalender', 'Kalender'], ['opret', 'Åbn tidsrum'], ['brobyggere', 'Brobyggere'], ['eksport', 'Eksport']],
 };
 
 function toast(tekst, fejl) {
@@ -474,7 +486,7 @@ function render() {
   app.innerHTML = `
     ${store.demo ? `<div class="demo-bånd">Demo-tilstand – fiktive data, gemt kun i denne browser. <button class="lnk" data-act="nulstil-demo">Nulstil demo</button></div>` : ''}
     <header class="top"><div class="top-in">
-      <div class="brand">${LOGO}<div>Vagtplan<small>${b.rolle === 'raadgiver' ? 'Rådgiver' : 'Brobygger'}</small></div></div>
+      <div class="brand">${LOGO}<div>Rådighedsvagt<small>${b.rolle === 'raadgiver' ? 'Rådgiver' : 'Brobygger'}</small></div></div>
       <nav class="tabs" aria-label="Hovedmenu">${tabKnapper}</nav>
       <div class="mig"><div class="av" aria-hidden="true">${h(initialer(b.navn))}</div><div class="navn-t"><b>${h(b.navn)}</b></div>
         <button class="btn sek lille" data-act="logud">Log ud</button></div>
@@ -493,7 +505,7 @@ function renderLogin() {
     <div class="r"><button class="btn sek lille" data-act="demo-login" data-email="maja@demo.dk">Prøv som brobygger</button>
     <button class="btn sek lille" data-act="demo-login" data-email="linda@demo.dk">Prøv som rådgiver</button></div></div>` : '';
   app.innerHTML = `<div class="login"><div class="login-kort">
-    <div class="brand">${LOGO}<div>Vagtplan<small>Brobyggernes rådighedsvagter</small></div></div>
+    <div class="brand">${LOGO}<div>Rådighedsvagt<small>Meld dig til rådighed som brobygger</small></div></div>
     ${L.inaktiv ? `<div class="boks">Din adgang er ikke aktiv længere. Kontakt din rådgiver, hvis det er en fejl.</div>` : ''}
     ${L.trin === 'email' ? `
       <div><h1>Log ind</h1><p class="muted" style="margin:6px 0 0">Skriv din e-mail. Vi sender dig en kode – du skal ikke huske nogen adgangskode.</p></div>
@@ -514,59 +526,67 @@ function renderLogin() {
   document.getElementById(L.trin === 'email' ? 'login-email' : 'login-kode')?.focus();
 }
 
+const erMin = v => v.tilmeldte.some(t => t.bruger_id === state.bruger.id);
 function pladsLinje(v) {
-  const ledige = Math.max(v.pladser - v.antal_tilmeldt, 0);
+  const mangler = Math.max(v.pladser - v.antal_tilmeldt, 0);
   return `<div class="plads"><span class="bar"><i style="width:${Math.min(100, v.antal_tilmeldt / v.pladser * 100)}%"></i></span>
-    ${ledige ? `${ledige} af ${v.pladser} ${v.pladser === 1 ? 'plads' : 'pladser'} ledig${ledige === 1 ? '' : 'e'}` : 'Alle pladser er taget'}</div>`;
+    ${mangler ? `Der mangler ${mangler}` : 'Der er nok til rådighed'}</div>`;
 }
-function vagtKort(v, mine) {
-  const min = v.tilmeldte.some(t => t.bruger_id === state.bruger.id);
-  const fuld = v.antal_tilmeldt >= v.pladser;
+function slotRaekke(v, mine) {
+  const min = erMin(v), fuld = v.antal_tilmeldt >= v.pladser;
   const knap = min
-    ? `<span class="mærke">✓ Du har vagten</span><button class="btn fare lille" data-act="afmeld" data-id="${v.id}">Afmeld</button>`
-    : fuld ? `<span class="fuld-t">Fuld</span>`
-    : `<button class="btn" data-act="tag" data-id="${v.id}">Tag vagten</button>`;
-  return `<article class="vagt ${min ? 'min' : ''}">
-    <div class="dato"><span>${h(fDato(v.start_tid, {weekday: 'short'}).replace('.', ''))}</span><b>${h(fDato(v.start_tid, {day: 'numeric'}))}</b><span>${h(fDato(v.start_tid, {month: 'short'}).replace('.', ''))}</span></div>
-    <div class="info"><h3>${h(v.titel)}</h3>
-      <div class="linje">${fTid(v.start_tid)}–${fTid(v.slut_tid)}${v.sted ? ' · ' + h(v.sted) : ''}</div>
+    ? `<span class="mærke">✓ Til rådighed</span><button class="btn fare lille" data-act="afmeld" data-id="${v.id}">Træk tilbage</button>`
+    : fuld ? `<span class="fuld-t">Der er nok</span>`
+    : `<button class="btn" data-act="tag" data-id="${v.id}">Jeg kan</button>`;
+  return `<div class="slot ${min ? 'min' : ''}">
+    <div class="info"><b>${slotNavn(v)}</b><span class="tid">${tidsrum(v)}</span>
       ${v.beskrivelse ? `<div class="besk">${h(v.beskrivelse)}</div>` : ''}
       ${mine ? '' : pladsLinje(v)}</div>
-    <div class="handling">${knap}</div></article>`;
+    <div class="handling">${knap}</div></div>`;
 }
-function grupperUger(liste, fn) {
-  let ud = '', uge = null;
-  for (const v of liste) {
-    const k = dagKey(v.start_tid), u = isoUge(k) + '-' + k.slice(0, 4);
-    if (u !== uge) {
-      uge = u; const man = keyPlus(k, -ugedag(k));
+function dagKort(vs, mine) {
+  const d = vs[0].start_tid;
+  return `<article class="vagt ${vs.some(erMin) ? 'min' : ''}">
+    <div class="dato"><span>${h(fDato(d, {weekday: 'short'}).replace('.', ''))}</span><b>${h(fDato(d, {day: 'numeric'}))}</b><span>${h(fDato(d, {month: 'short'}).replace('.', ''))}</span></div>
+    <div class="slots">${vs.map(v => slotRaekke(v, mine)).join('')}</div></article>`;
+}
+// Grupperer pr. uge og pr. dag (formiddag og eftermiddag på samme kort)
+function grupperDage(liste, mine) {
+  let ud = '', uge = null, i = 0;
+  while (i < liste.length) {
+    const k = dagKey(liste[i].start_tid), dagens = [];
+    while (i < liste.length && dagKey(liste[i].start_tid) === k) dagens.push(liste[i++]);
+    const man = keyPlus(k, -ugedag(k));
+    if (man !== uge) {
+      uge = man;
       ud += `<h2 class="uge">Uge ${isoUge(k)} · ${keyDato(man, {day: 'numeric', month: 'short'})} – ${keyDato(keyPlus(man, 6), {day: 'numeric', month: 'short'})}</h2>`;
     }
-    ud += fn(v);
+    ud += dagKort(dagens, mine);
   }
   return ud;
 }
 function visVagter() {
   const nu = new Date().toISOString();
   let liste = state.vagter.filter(v => v.start_tid > nu);
-  if (state.kunLedige) liste = liste.filter(v => v.antal_tilmeldt < v.pladser && !v.tilmeldte.some(t => t.bruger_id === state.bruger.id));
-  const antalMine = state.vagter.filter(v => v.start_tid > nu && v.tilmeldte.some(t => t.bruger_id === state.bruger.id)).length;
+  if (state.kunLedige) liste = liste.filter(v => v.antal_tilmeldt < v.pladser && !erMin(v));
+  const antal = state.vagter.filter(v => v.start_tid > nu && erMin(v)).length;
   return `<div class="hoved"><div><h1>Hej ${h(fornavn(state.bruger.navn))}</h1>
-      <p>Vælg de rådighedsvagter, du kan tage. Du har ${antalMine} kommende ${antalMine === 1 ? 'vagt' : 'vagter'}.</p></div>
+      <p>Meld ind, hvornår du kan stå til rådighed. Det betyder ikke nødvendigvis, at du skal ud på en brobygning – rådgiveren kontakter dig, hvis der bliver brug for dig.</p>
+      <p>Du står til rådighed ${antal} ${antal === 1 ? 'gang' : 'gange'} fremover.</p></div>
     <div class="filter"><button class="chip ${state.kunLedige ? '' : 'on'}" data-act="ledige" data-v="0">Alle</button>
-      <button class="chip ${state.kunLedige ? 'on' : ''}" data-act="ledige" data-v="1">Kun ledige</button></div></div>
-    <div class="vagter">${liste.length ? grupperUger(liste, v => vagtKort(v)) : `<div class="tom-tilstand panel">Der er ingen ${state.kunLedige ? 'ledige ' : ''}vagter lige nu.</div>`}</div>`;
+      <button class="chip ${state.kunLedige ? 'on' : ''}" data-act="ledige" data-v="1">Mangler folk</button></div></div>
+    <div class="vagter">${liste.length ? grupperDage(liste) : `<div class="tom-tilstand panel">Der er ingen ${state.kunLedige ? 'tidsrum, der mangler folk,' : 'åbne tidsrum'} lige nu.</div>`}</div>`;
 }
 function mineKommende() {
   const nu = new Date().toISOString();
-  return state.vagter.filter(v => v.slut_tid > nu && v.tilmeldte.some(t => t.bruger_id === state.bruger.id));
+  return state.vagter.filter(v => v.slut_tid > nu && erMin(v));
 }
 function visMine() {
   const liste = mineKommende();
-  return `<div class="hoved"><div><h1>Mine vagter</h1><p>${liste.length ? `Du har ${liste.length} kommende ${liste.length === 1 ? 'vagt' : 'vagter'}.` : 'Du har ingen kommende vagter.'}</p></div>
+  return `<div class="hoved"><div><h1>Min rådighed</h1><p>${liste.length ? `Du står til rådighed ${liste.length} ${liste.length === 1 ? 'gang' : 'gange'} fremover.` : 'Du har ikke meldt dig til rådighed endnu.'}</p></div>
     ${liste.length ? `<button class="btn" data-act="ics-mine">📅 Tilføj til min kalender</button>` : ''}</div>
-    ${liste.length ? `<p class="muted lille-t" style="margin:-6px 0 16px">Knappen henter en kalenderfil med dine vagter. Åbn den, så lægges vagterne i din kalender (Outlook, Google, iPhone). Har du taget nye vagter, så hent filen igen.</p>` : ''}
-    <div class="vagter">${liste.length ? grupperUger(liste, v => vagtKort(v, true)) : `<div class="tom-tilstand panel">Find en vagt under <button class="lnk" data-act="tab" data-tab="vagter">Rådighedsvagter</button>.</div>`}</div>`;
+    ${liste.length ? `<p class="muted lille-t" style="margin:-6px 0 16px">Knappen henter en kalenderfil med din rådighed. Åbn den, så lægges tiderne i din kalender (Outlook, Google, iPhone). Har du meldt dig til flere, så hent filen igen.</p>` : ''}
+    <div class="vagter">${liste.length ? grupperDage(liste, true) : `<div class="tom-tilstand panel">Meld dig under <button class="lnk" data-act="tab" data-tab="vagter">Meld rådighed</button>.</div>`}</div>`;
 }
 
 /* --- Rådgiver: kalender --- */
@@ -581,12 +601,12 @@ function visKalender() {
     <span style="flex:1"></span>
     <div class="filter"><button class="chip ${state.visning === 'maaned' ? 'on' : ''}" data-act="visning" data-v="maaned">Måned</button>
       <button class="chip ${state.visning === 'liste' ? 'on' : ''}" data-act="visning" data-v="liste">Liste</button></div>
-    <button class="btn lille" data-act="ny-vagt">+ Ny vagt</button></div>`;
+    <button class="btn lille" data-act="ny-vagt">+ Åbn tidsrum</button></div>`;
   const total = state.vagter.filter(v => dagKey(v.start_tid).slice(0, 7) === state.maaned);
   const ledige = total.reduce((s, v) => s + Math.max(v.pladser - v.antal_tilmeldt, 0), 0);
-  const sum = `<p class="muted" style="margin:-4px 0 12px">${total.length} vagter i måneden · ${ledige} ledige pladser</p>`;
-  return `<div class="hoved"><div><h1>Samlet vagtplan</h1></div></div>${top}${sum}${state.visning === 'maaned' ? kalGitter() : kalListe()}
-    <div class="forklaring"><span><i style="background:var(--tom)"></i>Ingen tilmeldt</span><span><i style="background:var(--del)"></i>Delvist besat</span><span><i style="background:var(--ok)"></i>Fuldt besat</span></div>`;
+  const sum = `<p class="muted" style="margin:-4px 0 12px">${total.length} tidsrum i måneden · der mangler ${ledige} til rådighed</p>`;
+  return `<div class="hoved"><div><h1>Samlet rådighed</h1></div></div>${top}${sum}${state.visning === 'maaned' ? kalGitter() : kalListe()}
+    <div class="forklaring"><span><i style="background:var(--tom)"></i>Ingen til rådighed</span><span><i style="background:var(--del)"></i>Mangler folk</span><span><i style="background:var(--ok)"></i>Nok til rådighed</span></div>`;
 }
 function kalGitter() {
   const [start, slut] = gitterInterval(state.maaned);
@@ -598,8 +618,8 @@ function kalGitter() {
     const vs = pr[k] || [];
     html += `<div class="dag ${k.slice(0, 7) !== state.maaned ? 'anden' : ''} ${k === idag ? 'idag' : ''}" data-act="ny-paa-dag" data-dato="${k}" title="Klik for at oprette en vagt denne dag">
       <span class="nr">${+k.slice(8)}</span>
-      ${vs.map(v => `<button class="v-chip ${statusAf(v)}" data-act="aabn-vagt" data-id="${v.id}" title="${h(v.titel)} – ${v.tilmeldte.map(t => t.navn).join(', ') || 'ingen tilmeldt'}">
-        <b>${fTid(v.start_tid)} · ${v.antal_tilmeldt}/${v.pladser}</b><span>${h(v.titel)}</span></button>`).join('')}</div>`;
+      ${vs.map(v => `<button class="v-chip ${statusAf(v)}" data-act="aabn-vagt" data-id="${v.id}" title="${slotNavn(v)} ${tidsrum(v)} – ${v.tilmeldte.map(t => t.navn).join(', ') || 'ingen til rådighed'}">
+        <b>${kortTid(v)} · ${v.antal_tilmeldt}/${v.pladser}</b><span>${h(v.tilmeldte.map(t => fornavn(t.navn)).join(', ') || 'ingen endnu')}</span></button>`).join('')}</div>`;
   }
   return html + '</div>';
 }
@@ -612,11 +632,11 @@ function kalListe() {
     return `<tr class="klik ${ny ? 'dag-ny' : ''}" data-act="aabn-vagt" data-id="${v.id}">
       <td style="white-space:nowrap">${ny ? `<b>${h(fDato(v.start_tid, {weekday: 'short', day: 'numeric', month: 'short'}))}</b>` : ''}</td>
       <td style="white-space:nowrap">${fTid(v.start_tid)}–${fTid(v.slut_tid)}</td>
-      <td>${h(v.titel)}${v.sted ? `<div class="muted lille-t">${h(v.sted)}</div>` : ''}</td>
+      <td>${slotNavn(v)}${v.beskrivelse ? `<div class="muted lille-t">${h(v.beskrivelse)}</div>` : ''}</td>
       <td><span class="status ${st}">${v.antal_tilmeldt}/${v.pladser}</span></td>
       <td>${v.tilmeldte.map(t => h(t.navn)).join(', ') || '<span class="muted">–</span>'}</td></tr>`;
   }).join('');
-  return `<div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Dato</th><th>Tid</th><th>Vagt</th><th>Besat</th><th>Brobyggere</th></tr></thead><tbody>${rk}</tbody></table></div>`;
+  return `<div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Dato</th><th>Tid</th><th>Tidsrum</th><th>Antal</th><th>Til rådighed</th></tr></thead><tbody>${rk}</tbody></table></div>`;
 }
 
 /* --- Rådgiver: vagt-detalje (modal) --- */
@@ -627,74 +647,72 @@ function vagtModal(id) {
     const startet = new Date(v.start_tid) <= new Date();
     const kandidater = state.profiler.filter(p => p.aktiv && p.rolle === 'brobygger' && !v.tilmeldte.some(t => t.bruger_id === p.id));
     return `<div class="modal-bg" data-luk-bg><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-titel">
-      <div class="modal-hd"><div><h2 id="m-titel">${h(v.titel)}</h2>
+      <div class="modal-hd"><div><h2 id="m-titel">${slotNavn(v)}</h2>
         <div class="muted">${h(fLang(v.start_tid))} · ${fTid(v.start_tid)}–${fTid(v.slut_tid)}${v.sted ? ' · ' + h(v.sted) : ''}</div></div>
         <button class="x" data-act="luk" aria-label="Luk">×</button></div>
-      <div><h3 style="font-size:15px;margin-bottom:4px">Tilmeldt (${v.antal_tilmeldt}/${v.pladser})</h3>
+      <div><h3 style="font-size:15px;margin-bottom:4px">Til rådighed (${v.antal_tilmeldt}/${v.pladser})</h3>
         ${v.tilmeldte.length ? v.tilmeldte.map(t => `<div class="person"><div class="av">${h(initialer(t.navn))}</div>
           <div class="n">${h(t.navn)}<small>${h(t.email)}</small></div>
           <button class="btn fare lille" data-act="fjern-tilm" data-id="${v.id}" data-bruger="${t.bruger_id}">Fjern</button></div>`).join('')
-          : '<p class="muted" style="margin:4px 0">Ingen har taget vagten endnu.</p>'}
+          : '<p class="muted" style="margin:4px 0">Ingen har meldt sig til rådighed endnu.</p>'}
         ${kandidater.length ? `<div style="display:flex;gap:8px;margin-top:10px">
           <select class="inp" id="tilfoej-bb" aria-label="Vælg brobygger"><option value="">Sæt en brobygger på…</option>${kandidater.map(p => `<option value="${p.id}">${h(p.navn)}</option>`).join('')}</select>
           <button class="btn sek" data-act="tilfoej-tilm" data-id="${v.id}">Tilføj</button></div>
           <p class="muted lille-t" style="margin:6px 0 0">Kun brobyggere, der har logget ind mindst én gang, kan vælges.</p>` : ''}
       </div>
       <form data-form="ret-vagt" data-id="${v.id}" class="gr boks">
-        <h3 style="font-size:15px">Ret vagten</h3>
-        ${vagtFelter({titel: v.titel, sted: v.sted, beskrivelse: v.beskrivelse, dato: dagKey(v.start_tid), fra: tidKey(v.start_tid), til: tidKey(v.slut_tid), pladser: v.pladser})}
+        <h3 style="font-size:15px">Ret tidsrummet</h3>
+        ${vagtFelter({dato: dagKey(v.start_tid), slot: slotAf(v), pladser: v.pladser, beskrivelse: v.beskrivelse})}
         <div class="form-fod"><button class="btn" type="submit">Gem ændringer</button></div>
       </form>
       <div class="form-fod">
-        <button class="btn fare" data-act="slet-vagt" data-id="${v.id}">Slet vagten</button>
-        ${v.serie && !startet ? `<button class="btn fare" data-act="slet-serie" data-id="${v.id}">Slet denne og senere i serien</button>` : ''}
+        <button class="btn fare" data-act="slet-vagt" data-id="${v.id}">Slet tidsrummet</button>
+        ${v.serie && !startet ? `<button class="btn fare" data-act="slet-serie" data-id="${v.id}">Slet dette og senere i serien</button>` : ''}
       </div></div></div>`;
   };
 }
-function vagtFelter(v) {
-  return `<label class="f">Titel<input class="inp" name="titel" required maxlength="120" value="${h(v.titel)}" placeholder="fx Rådighed – aften"></label>
-    <label class="f">Sted <span class="muted" style="font-weight:400">(valgfrit)</span><input class="inp" name="sted" maxlength="200" value="${h(v.sted)}" placeholder="fx Telefonvagt eller adresse"></label>
-    <div class="gr gr-3">
-      <label class="f">Dato<input class="inp" type="date" name="dato" required value="${h(v.dato)}"></label>
-      <label class="f">Fra<input class="inp" type="time" name="fra" required value="${h(v.fra)}"></label>
-      <label class="f">Til<input class="inp" type="time" name="til" required value="${h(v.til)}"></label></div>
-    <label class="f">Antal brobyggere på vagten<input class="inp" type="number" name="pladser" min="1" max="50" required value="${h(v.pladser)}"></label>
-    <label class="f">Beskrivelse <span class="muted" style="font-weight:400">(valgfrit – ingen personoplysninger)</span><textarea class="inp" name="beskrivelse" maxlength="1000">${h(v.beskrivelse)}</textarea></label>`;
+function vagtFelter(v, opret) {
+  return `<div class="gr gr-2">
+      <label class="f">${opret ? 'Fra dato' : 'Dato'}<input class="inp" type="date" name="dato" required value="${h(v.dato)}"></label>
+      <label class="f">Tidsrum<select class="inp" name="slot">
+        ${opret ? `<option value="fe" ${v.slot === 'fe' ? 'selected' : ''}>Begge (08–12 og 12–16)</option>` : ''}
+        <option value="f" ${v.slot === 'f' ? 'selected' : ''}>Formiddag 08–12</option>
+        <option value="e" ${v.slot === 'e' ? 'selected' : ''}>Eftermiddag 12–16</option></select></label></div>
+    <label class="f">Hvor mange brobyggere skal stå til rådighed?<input class="inp" type="number" name="pladser" min="1" max="50" required value="${h(v.pladser)}"></label>
+    <label class="f">Note <span class="muted" style="font-weight:400">(valgfri – ingen personoplysninger)</span><textarea class="inp" name="beskrivelse" maxlength="1000">${h(v.beskrivelse)}</textarea></label>`;
 }
+const antalPladser = x => Math.max(1, Math.min(50, parseInt(x, 10) || 1));
 function laesVagtForm(f) {
   const d = Object.fromEntries(new FormData(f));
-  const start = lokal(d.dato, d.fra);
-  let slut = lokal(d.dato, d.til);
-  if (slut <= start) slut = lokal(keyPlus(d.dato, 1), d.til); // vagt over midnat
-  return {d, felter: {titel: d.titel.trim(), sted: (d.sted || '').trim() || null, beskrivelse: (d.beskrivelse || '').trim() || null,
-    start_tid: start.toISOString(), slut_tid: slut.toISOString(), pladser: Math.max(1, Math.min(50, parseInt(d.pladser, 10) || 1))}};
+  return {d, felter: {...vagtTider(d.dato, d.slot === 'e' ? 'e' : 'f'), sted: null,
+    beskrivelse: (d.beskrivelse || '').trim() || null, pladser: antalPladser(d.pladser)}};
 }
 
 /* --- Rådgiver: opret --- */
 function visOpret() {
   const dato = state.opretDato || keyPlus(idagKey(), 1);
-  return `<div class="hoved"><div><h1>Opret rådighedsvagter</h1><p>Opret én vagt eller en hel række, fx hver tirsdag frem til sommerferien.</p></div></div>
+  return `<div class="hoved"><div><h1>Åbn tidsrum for rådighed</h1><p>Vælg dage og tidsrum, hvor brobyggerne kan melde sig til rådighed: formiddag 08–12 og eftermiddag 12–16.</p></div></div>
     <div class="to-kol"><form class="panel gr" data-form="opret-vagt" id="opret-form">
-      ${vagtFelter({titel: '', sted: '', beskrivelse: '', dato, fra: '17:00', til: '20:00', pladser: 2})}
+      ${vagtFelter({dato, slot: 'fe', pladser: 2, beskrivelse: ''}, true)}
       <div class="boks gr">
         <label class="f">Gentag<select class="inp" name="gentag">
-          <option value="0">Ingen gentagelse</option><option value="1">Hver uge</option><option value="2">Hver 2. uge</option><option value="d">Hver hverdag (man–fre)</option></select></label>
-        <label class="f">Til og med<input class="inp" type="date" name="tilmed" value="${keyPlus(dato, 7 * 8)}"></label>
+          <option value="d" selected>Hver hverdag (man–fre)</option><option value="0">Kun denne dag</option>
+          <option value="1">Hver uge (samme ugedag)</option><option value="2">Hver 2. uge (samme ugedag)</option></select></label>
+        <label class="f">Til og med<input class="inp" type="date" name="tilmed" value="${keyPlus(dato, 27)}"></label>
       </div>
       <div class="form-fod"><button class="btn" type="submit" id="opret-knap">Opret</button><span class="muted lille-t" id="opret-info"></span></div>
     </form>
     <div class="panel"><h3 style="font-size:15px;margin-bottom:8px">Sådan virker det</h3>
       <ul class="muted" style="margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:6px">
-        <li>Brobyggerne ser alle kommende vagter og trykker <b>Tag vagten</b>.</li>
-        <li>Når alle pladser er taget, vises vagten som fuld.</li>
-        <li>Brobyggere kan afmelde sig, indtil vagten starter. Du kan altid rette, fjerne og tilføje folk i <b>Kalender</b>.</li>
-        <li>Gentagne vagter hænger sammen som en serie, så du kan slette resten af serien på én gang.</li>
+        <li>Brobyggerne ser de åbne tidsrum og trykker <b>Jeg kan</b>, når de kan stå til rådighed.</li>
+        <li>At stå til rådighed betyder ikke, at de skal ud – I kontakter dem, hvis der bliver brug for dem.</li>
+        <li>Når der er nok til rådighed, kan der ikke melde sig flere på det tidsrum.</li>
+        <li>Du ser alle navne under <b>Kalender</b>, kan tilføje og fjerne folk, og slette resten af en serie på én gang.</li>
       </ul></div></div>`;
 }
 function byggeVagter(form) {
-  const {d, felter} = laesVagtForm(form);
-  if (!d.dato || !d.fra || !d.til) return {fejl: 'Udfyld dato og tid.'};
-  const varighed = new Date(felter.slut_tid) - new Date(felter.start_tid);
+  const d = Object.fromEntries(new FormData(form));
+  if (!d.dato) return {fejl: 'Vælg en dato.'};
   const dage = [];
   if (d.gentag === '0') dage.push(d.dato);
   else {
@@ -704,19 +722,19 @@ function byggeVagter(form) {
       if (d.gentag === 'd' ? ugedag(k) < 5 : diff % (7 * +d.gentag) === 0) dage.push(k);
     }
   }
-  if (dage.length > 200) return {fejl: `Det bliver ${dage.length} vagter – maks. 200 ad gangen.`};
-  const serie = dage.length > 1 ? uid() : null;
-  return {liste: dage.map(k => {
-    const s = lokal(k, d.fra);
-    return {...felter, start_tid: s.toISOString(), slut_tid: new Date(s.getTime() + varighed).toISOString(), serie};
-  })};
+  if (!dage.length) return {fejl: 'Der er ingen hverdage i perioden.'};
+  const slots = d.slot === 'fe' ? ['f', 'e'] : [d.slot === 'e' ? 'e' : 'f'];
+  const n = dage.length * slots.length;
+  if (n > 300) return {fejl: `Det bliver ${n} tidsrum – maks. 300 ad gangen.`};
+  const serie = n > 1 ? uid() : null, pladser = antalPladser(d.pladser), beskrivelse = (d.beskrivelse || '').trim() || null;
+  return {liste: dage.flatMap(k => slots.map(s => ({...vagtTider(k, s), sted: null, beskrivelse, pladser, serie})))};
 }
 function opdaterOpretPreview() {
   const f = document.getElementById('opret-form'); if (!f) return;
   const r = byggeVagter(f), info = document.getElementById('opret-info'), knap = document.getElementById('opret-knap');
   if (r.fejl) { info.textContent = r.fejl; knap.disabled = true; return; }
   knap.disabled = false;
-  knap.textContent = r.liste.length === 1 ? 'Opret vagt' : `Opret ${r.liste.length} vagter`;
+  knap.textContent = r.liste.length === 1 ? 'Åbn 1 tidsrum' : `Åbn ${r.liste.length} tidsrum`;
   info.textContent = r.liste.length > 1 ? `Første ${fDato(r.liste[0].start_tid, {day: 'numeric', month: 'short'})}, sidste ${fDato(r.liste.at(-1).start_tid, {day: 'numeric', month: 'short', year: 'numeric'})}` : '';
 }
 
@@ -738,7 +756,7 @@ function visBrobyggere() {
   }).join('');
   return `<div class="hoved"><div><h1>Brobyggere og adgang</h1><p>Kun personer på listen kan logge ind. Login sker med en kode på e-mail.</p></div></div>
     <div class="to-kol" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
-      <div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Navn</th><th>Rolle</th><th>Status</th><th>Kommende vagter</th><th></th></tr></thead>
+      <div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr><th>Navn</th><th>Rolle</th><th>Status</th><th>Kommende rådighed</th><th></th></tr></thead>
         <tbody>${rk || '<tr><td colspan="5" class="muted">Ingen endnu.</td></tr>'}</tbody></table></div>
       <form class="panel gr" data-form="inviter"><h3 style="font-size:16px">Giv adgang</h3>
         <label class="f">Navn<input class="inp" name="navn" required maxlength="120"></label>
@@ -752,7 +770,7 @@ function visBrobyggere() {
 /* --- Rådgiver: eksport --- */
 function visEksport() {
   const idag = idagKey();
-  return `<div class="hoved"><div><h1>Eksport</h1><p>Hent hele vagtplanen for en periode – til Outlook eller Excel.</p></div></div>
+  return `<div class="hoved"><div><h1>Eksport</h1><p>Hent hele rådighedsplanen for en periode – til Outlook eller Excel.</p></div></div>
     <div class="to-kol"><form class="panel gr" data-form="eksport" id="eksport-form">
       <div class="gr gr-2"><label class="f">Fra<input class="inp" type="date" name="fra" required value="${idag}"></label>
         <label class="f">Til og med<input class="inp" type="date" name="til" required value="${keyPlus(idag, 90)}"></label></div>
@@ -776,22 +794,23 @@ const A = {
   'login-tilbage'() { state.login = {trin: 'email', email: state.login.email}; render(); },
   async 'login-igen'() { await travl(async () => { await store.sendKode(state.login.email); toast('Ny kode sendt.'); }); },
   async tag(el) {
-    await travl(async () => { await store.tilmeld(el.dataset.id, state.bruger.id); toast('Vagten er din. Tak!'); });
+    await travl(async () => { await store.tilmeld(el.dataset.id, state.bruger.id); toast('Tak! Du står nu til rådighed.'); });
     await genindlaes();
   },
   async afmeld(el) {
     const v = state.vagter.find(v => v.id === el.dataset.id);
-    if (!confirm(`Afmeld dig ${v ? fLang(v.start_tid) + ' kl. ' + fTid(v.start_tid) : 'vagten'}?`)) return;
-    await travl(async () => { await store.afmeld(el.dataset.id, state.bruger.id); toast('Du er afmeldt.'); });
+    if (!confirm(`Træk din rådighed tilbage ${v ? fLang(v.start_tid) + ' kl. ' + tidsrum(v) : ''}?`)) return;
+    await travl(async () => { await store.afmeld(el.dataset.id, state.bruger.id); toast('Din rådighed er trukket tilbage.'); });
     await genindlaes();
   },
   ledige(el) { state.kunLedige = el.dataset.v === '1'; render(); },
   'ics-mine'() {
     const liste = mineKommende();
-    hentFil('mine-brobyggervagter.ics', lavIcs('Mine brobyggervagter', liste.map(v => ({
-      uid: `vagt-${v.id}@brobygger-vagtplan`, start: v.start_tid, slut: v.slut_tid, titel: 'Brobygger: ' + v.titel,
-      sted: v.sted, beskrivelse: v.beskrivelse, alarm: true}))), 'text/calendar;charset=utf-8');
-    toast('Kalenderfilen er hentet – åbn den for at tilføje vagterne.');
+    hentFil('min-raadighed.ics', lavIcs('Min rådighed (brobygger)', liste.map(v => ({
+      uid: `vagt-${v.id}@brobygger-vagtplan`, start: v.start_tid, slut: v.slut_tid, titel: `Rådighedsvagt (${slotNavn(v).toLowerCase()})`,
+      beskrivelse: 'Du står til rådighed som brobygger. Rådgiveren kontakter dig, hvis der bliver brug for dig.' + (v.beskrivelse ? '\n\n' + v.beskrivelse : ''),
+      alarm: true}))), 'text/calendar;charset=utf-8');
+    toast('Kalenderfilen er hentet – åbn den for at tilføje tiderne.');
   },
   async mdr(el) {
     const n = +el.dataset.n;
@@ -812,21 +831,21 @@ const A = {
     await travl(async () => { await store.tilmeld(el.dataset.id, b); await hent(); render(); toast('Tilføjet.'); });
   },
   async 'slet-vagt'(el) {
-    if (!confirm('Slet vagten? Tilmeldte brobyggere fjernes også.')) return;
-    await travl(async () => { await store.sletVagter([el.dataset.id]); state.modal = null; await hent(); render(); toast('Vagten er slettet.'); });
+    if (!confirm('Slet tidsrummet? Brobyggere, der har meldt sig til rådighed, fjernes også.')) return;
+    await travl(async () => { await store.sletVagter([el.dataset.id]); state.modal = null; await hent(); render(); toast('Tidsrummet er slettet.'); });
   },
   async 'slet-serie'(el) {
     const v = state.vagter.find(v => v.id === el.dataset.id); if (!v) return;
     await travl(async () => {
       const ids = await store.serieIds(v.serie, v.start_tid);
-      if (!confirm(`Slet ${ids.length} vagter (denne og alle senere i serien)?`)) return;
-      await store.sletVagter(ids); state.modal = null; await hent(); render(); toast(`${ids.length} vagter slettet.`);
+      if (!confirm(`Slet ${ids.length} tidsrum (dette og alle senere i serien)?`)) return;
+      await store.sletVagter(ids); state.modal = null; await hent(); render(); toast(`${ids.length} tidsrum slettet.`);
     });
   },
   async 'kopier-inv'(el) {
     const i = state.inviterede.find(i => i.email === el.dataset.email);
     const url = CFG.appUrl || location.href.split(/[?#]/)[0];
-    const tekst = `Hej ${fornavn(i.navn)}\n\nDu har nu adgang til vagtplanen, hvor du kan skrive dig på rådighedsvagter:\n${url}\n\nLog ind med din e-mail (${i.email}). Du får en kode på mail – der er ingen adgangskode.\n`;
+    const tekst = `Hej ${fornavn(i.navn)}\n\nDu har nu adgang til Rådighedsvagt, hvor du melder ind, hvornår du kan stå til rådighed som brobygger:\n${url}\n\nLog ind med din e-mail (${i.email}). Du får en kode på mail – der er ingen adgangskode. Kan du ikke finde mailen, så kig i spam/uønsket post.\n`;
     try { await navigator.clipboard.writeText(tekst); toast('Invitationen er kopieret – sæt den ind i en mail eller SMS.'); }
     catch { prompt('Kopiér teksten:', tekst); }
   },
@@ -847,7 +866,7 @@ const FORMS = {
     const r = byggeVagter(f); if (r.fejl) return toast(r.fejl, true);
     await travl(async () => {
       await store.opretVagter(r.liste);
-      toast(r.liste.length === 1 ? 'Vagten er oprettet.' : `${r.liste.length} vagter er oprettet.`);
+      toast(r.liste.length === 1 ? 'Tidsrummet er åbnet.' : `${r.liste.length} tidsrum er åbnet.`);
       state.maaned = dagKey(r.liste[0].start_tid).slice(0, 7); state.tab = 'kalender'; state.opretDato = null;
       await hent(); render();
     });
@@ -865,24 +884,24 @@ const FORMS = {
     if (!fra || !til || til < fra) return toast('Vælg en gyldig periode.', true);
     await travl(async () => {
       const vs = await store.vagter(lokal(fra).toISOString(), lokal(keyPlus(til, 1)).toISOString());
-      if (!vs.length) return toast('Der er ingen vagter i perioden.', true);
-      const navn = `vagtplan_${fra}_til_${til}`;
+      if (!vs.length) return toast('Der er ingen åbne tidsrum i perioden.', true);
+      const navn = `raadighed_${fra}_til_${til}`;
       if (type === 'ics') {
-        hentFil(navn + '.ics', lavIcs('Brobygger vagtplan', vs.map(v => ({
+        hentFil(navn + '.ics', lavIcs('Rådighedsvagter (brobyggere)', vs.map(v => ({
           uid: `plan-${v.id}@brobygger-vagtplan`, start: v.start_tid, slut: v.slut_tid,
-          titel: `${v.titel} (${v.antal_tilmeldt}/${v.pladser})`, sted: v.sted,
-          beskrivelse: (v.tilmeldte.length ? 'Brobyggere:\n' + v.tilmeldte.map(t => '- ' + t.navn).join('\n') : 'Ingen brobyggere tilmeldt endnu.')
+          titel: `Rådighed ${slotNavn(v).toLowerCase()} (${v.antal_tilmeldt}/${v.pladser})`,
+          beskrivelse: (v.tilmeldte.length ? 'Til rådighed:\n' + v.tilmeldte.map(t => '- ' + t.navn).join('\n') : 'Ingen brobyggere til rådighed endnu.')
             + (v.beskrivelse ? '\n\n' + v.beskrivelse : '')}))), 'text/calendar;charset=utf-8');
       } else {
-        const rk = [['Dato', 'Ugedag', 'Start', 'Slut', 'Vagt', 'Sted', 'Pladser', 'Ledige', 'Brobygger', 'E-mail']];
+        const rk = [['Dato', 'Ugedag', 'Start', 'Slut', 'Tidsrum', 'Note', 'Ønsket antal', 'Mangler', 'Brobygger', 'E-mail']];
         for (const v of vs) {
-          const fast = [dagKey(v.start_tid), fDato(v.start_tid, {weekday: 'long'}), tidKey(v.start_tid), tidKey(v.slut_tid), v.titel, v.sted || '', v.pladser, Math.max(v.pladser - v.antal_tilmeldt, 0)];
+          const fast = [dagKey(v.start_tid), fDato(v.start_tid, {weekday: 'long'}), tidKey(v.start_tid), tidKey(v.slut_tid), slotNavn(v), v.beskrivelse || '', v.pladser, Math.max(v.pladser - v.antal_tilmeldt, 0)];
           if (!v.tilmeldte.length) rk.push([...fast, '', '']);
           for (const t of v.tilmeldte) rk.push([...fast, t.navn, t.email]);
         }
         hentFil(navn + '.csv', '\uFEFF' + rk.map(r => r.map(csvFelt).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
       }
-      toast(`${vs.length} vagter eksporteret.`);
+      toast(`${vs.length} tidsrum eksporteret.`);
     });
   },
 };
