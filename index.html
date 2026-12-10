@@ -302,7 +302,12 @@ function norm(v) {
     .sort((a, b) => a.navn.localeCompare(b.navn, 'da'))};
 }
 async function lavSupabaseStore() {
-  const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm');
+  // Biblioteket ligger i appen selv (vendor/), så intet hentes fra fremmede servere
+  if (!window.supabase) await new Promise((ok, fejl) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/supabase-2.120.0.js'; sc.onload = ok;
+    sc.onerror = () => fejl(new Error('Kunne ikke indlæse Supabase-biblioteket.')); document.head.append(sc);
+  });
+  const {createClient} = window.supabase;
   const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
   const ok = ({data, error}) => { if (error) throw error; return data; };
   return {
@@ -827,7 +832,7 @@ function opdaterOpretPreview() {
 /* --- Excel-import af adgange --- */
 let XLSX_LIB = null;
 async function hentXlsx() {
-  return XLSX_LIB ||= await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+  return XLSX_LIB ||= await import('./vendor/xlsx-0.20.3.mjs');
 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const norm_hd = t => String(t || '').toLowerCase().replace(/[^a-zæøå]/g, '');
@@ -974,6 +979,31 @@ function visBrobyggere() {
       ${liste.length ? `<p class="muted lille-t" style="margin:8px 10px 2px">Viser ${liste.length} af ${alle.length}</p>` : ''}</div>`;
 }
 
+// Rigtig Excel-fil: datoer som datoer, tal som tal, filter på overskrifter og et ark pr. brobygger
+async function lavExcel(navn, rk, vs) {
+  const X = await hentXlsx();
+  const serie = key => (Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5;
+  const ark = X.utils.aoa_to_sheet(rk);
+  for (let r = 1; r < rk.length; r++) {
+    const c = X.utils.encode_cell({r, c: 0});
+    ark[c] = {t: 'n', v: serie(rk[r][0]), z: 'dd-mm-yyyy'};
+  }
+  ark['!cols'] = [12, 11, 7, 7, 13, 24, 10, 7, 26, 30].map(wch => ({wch}));
+  ark['!autofilter'] = {ref: X.utils.encode_range({s: {r: 0, c: 0}, e: {r: rk.length - 1, c: rk[0].length - 1}})};
+  // Pr. brobygger i perioden
+  const pr = {};
+  for (const v of vs) for (const t of v.tilmeldte) (pr[t.email] ||= {navn: t.navn, email: t.email, f: 0, e: 0})[slotAf(v) === 'e' ? 'e' : 'f']++;
+  const rk2 = [['Brobygger', 'E-mail', 'Formiddage', 'Eftermiddage', 'I alt'],
+    ...Object.values(pr).sort((a, b) => a.navn.localeCompare(b.navn, 'da')).map(x => [x.navn, x.email, x.f, x.e, x.f + x.e])];
+  const ark2 = X.utils.aoa_to_sheet(rk2);
+  ark2['!cols'] = [26, 30, 11, 13, 7].map(wch => ({wch}));
+  ark2['!autofilter'] = {ref: X.utils.encode_range({s: {r: 0, c: 0}, e: {r: Math.max(rk2.length - 1, 1), c: 4}})};
+  const bog = X.utils.book_new();
+  X.utils.book_append_sheet(bog, ark, 'Rådighed');
+  X.utils.book_append_sheet(bog, ark2, 'Pr. brobygger');
+  X.writeFile(bog, navn + '.xlsx');
+}
+
 /* --- Rådgiver: eksport --- */
 function visEksport() {
   const idag = idagKey();
@@ -982,7 +1012,8 @@ function visEksport() {
       <div class="gr gr-2"><label class="f">Fra<input class="inp" type="date" name="fra" required value="${idag}"></label>
         <label class="f">Til og med<input class="inp" type="date" name="til" required value="${keyPlus(idag, 90)}"></label></div>
       <div class="form-fod"><button class="btn" type="submit" name="type" value="ics">📅 Hent til Outlook (.ics)</button>
-        <button class="btn sek" type="submit" name="type" value="csv">Hent til Excel (.csv)</button></div>
+        <button class="btn sek" type="submit" name="type" value="xlsx">📊 Hent til Excel (.xlsx)</button>
+        <button class="lnk lille-t" type="submit" name="type" value="csv">eller som .csv</button></div>
     </form>
     <div class="panel"><h3 style="font-size:15px;margin-bottom:8px">Til Outlook</h3>
       <ol class="muted" style="margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:6px">
@@ -1145,7 +1176,8 @@ const FORMS = {
           if (!v.tilmeldte.length) rk.push([...fast, '', '']);
           for (const t of v.tilmeldte) rk.push([...fast, t.navn, t.email]);
         }
-        hentFil(navn + '.csv', '\uFEFF' + rk.map(r => r.map(csvFelt).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+        if (type === 'csv') hentFil(navn + '.csv', '\uFEFF' + rk.map(r => r.map(csvFelt).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+        else await lavExcel(navn, rk, vs);
       }
       toast(`${vs.length} tidsrum eksporteret.`);
     });
