@@ -130,6 +130,17 @@ table.tab-l{width:100%;border-collapse:collapse;font-size:14px}
 .status.del{background:var(--del-50);color:var(--del)}
 .status.fuld{background:var(--ok-50);color:var(--ok)}
 .tabel-wrap{overflow-x:auto}
+.guide-knap.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.guide{max-width:760px;line-height:1.55}
+.guide h2{font-size:20px;margin:30px 0 8px;scroll-margin-top:80px}
+.guide h3{font-size:16px;margin:18px 0 6px}
+.guide p,.guide li{font-size:15px}
+.guide ol,.guide ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.guide table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+.guide th,.guide td{border:1px solid var(--line2);padding:7px 9px;text-align:left;vertical-align:top}
+.guide th{background:var(--line2)}
+.guide-indhold{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.guide-indhold a{font-size:13px;padding:5px 10px;border:1px solid var(--line2);border-radius:99px;text-decoration:none;color:var(--ink);background:#fff}
 .import-linje{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);font-size:14px}
 .import-tal{display:flex;flex-wrap:wrap;gap:6px}
 .modal details summary{font-size:14px}
@@ -551,14 +562,14 @@ function render() {
   if (!state.bruger) return renderLogin();
   const b = state.bruger, tabs = TABS[b.rolle];
   const tabKnapper = tabs.map(([k, t]) => `<button class="tab ${state.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${t}</button>`).join('');
-  const indhold = {vagter: visVagter, mine: visMine, kalender: visKalender, opret: visOpret, brobyggere: visBrobyggere, eksport: visEksport}[state.tab]();
+  const indhold = {vagter: visVagter, mine: visMine, kalender: visKalender, opret: visOpret, brobyggere: visBrobyggere, eksport: visEksport, guide: visGuide}[state.tab]();
   const fokus = document.activeElement?.id;
   app.innerHTML = `
     ${store.demo ? `<div class="demo-bånd">Demo-tilstand – fiktive data, gemt kun i denne browser. <button class="lnk" data-act="nulstil-demo">Nulstil demo</button></div>` : ''}
     <header class="top"><div class="top-in">
       <div class="brand">${LOGO}<div>Rådighedsvagt<small>${b.rolle === 'raadgiver' ? 'Medarbejder' : 'Brobygger'}</small></div></div>
       <nav class="tabs" aria-label="Hovedmenu">${tabKnapper}</nav>
-      <div class="mig"><div class="av" aria-hidden="true">${h(initialer(b.navn))}</div><div class="navn-t"><b>${h(b.navn)}</b></div>
+      <div class="mig">${b.rolle === 'raadgiver' ? `<button class="btn sek lille guide-knap ${state.tab === 'guide' ? 'on' : ''}" data-act="tab" data-tab="guide" title="Guide til medarbejdere">? Guide</button>` : ''}<div class="av" aria-hidden="true">${h(initialer(b.navn))}</div><div class="navn-t"><b>${h(b.navn)}</b></div>
         <button class="btn sek lille" data-act="logud">Log ud</button></div>
     </div></header>
     <main>${indhold}</main>
@@ -573,7 +584,7 @@ function renderLogin() {
   const L = state.login;
   const demo = store.demo ? `<div class="demo-boks"><b>Demo-tilstand</b><span>Prøv appen med fiktive data. Koden er altid <b>123456</b>.</span>
     <div class="r"><button class="btn sek lille" data-act="demo-login" data-email="maja@demo.dk">Prøv som brobygger</button>
-    <button class="btn sek lille" data-act="demo-login" data-email="linda@demo.dk">Prøv som rådgiver</button></div></div>` : '';
+    <button class="btn sek lille" data-act="demo-login" data-email="linda@demo.dk">Prøv som medarbejder</button></div></div>` : '';
   app.innerHTML = `<div class="login"><div class="login-kort">
     <div class="brand">${LOGO}<div>Rådighedsvagt<small>Meld dig til rådighed som brobygger</small></div></div>
     ${L.inaktiv ? `<div class="boks">Din adgang er ikke aktiv længere. Kontakt din rådgiver, hvis det er en fejl.</div>` : ''}
@@ -1004,6 +1015,124 @@ async function lavExcel(navn, rk, vs) {
   X.writeFile(bog, navn + '.xlsx');
 }
 
+/* --- Medarbejder: guide (hold i trit med guiden i Claude Docs) --- */
+function visGuide() {
+  if (state.bruger.rolle !== 'raadgiver') return '';
+  const afsnit = [['kort', 'Kort om'], ['login', 'Log ind'], ['kalender', 'Kalender'], ['aabn', 'Åbn tidsrum'], ['adgange', 'Adgange'],
+    ['krav', 'Minimumskrav'], ['eksport', 'Eksport'], ['bb', 'Det ser brobyggerne'], ['rutiner', 'Faste rutiner'], ['problemer', 'Når noget driller']];
+  return `<div class="hoved"><div><h1>Guide til medarbejdere</h1><p>Sådan bruger du Rådighedsvagt.</p></div></div>
+  <div class="panel guide">
+  <nav class="guide-indhold" aria-label="Indhold">${afsnit.map(([id, t]) => `<a href="#g-${id}" data-gaa="g-${id}">${t}</a>`).join('')}</nav>
+
+  <h2 id="g-kort">Kort om Rådighedsvagt</h2>
+  <p>I Rådighedsvagt melder brobyggerne ind, hvornår de kan stå til rådighed, og som medarbejder ser du den samlede oversigt. At stå til rådighed betyder ikke, at brobyggeren skal ud. Det betyder, at du kan kontakte vedkommende, hvis der bliver brug for det.</p>
+  <p>Dagen er delt i to faste tidsrum: <b>formiddag 08.00–12.00</b> og <b>eftermiddag 12.00–16.00</b>.</p>
+  <table><tr><th>Rolle</th><th>Kan</th></tr>
+    <tr><td>Brobygger</td><td>Melde rådighed, trække den tilbage, se sin egen rådighed og hente den til sin kalender</td></tr>
+    <tr><td>Medarbejder</td><td>Alt ovenfor plus at se alle navne, åbne tidsrum, give og fjerne adgang, følge op på minimumskravet og eksportere</td></tr></table>
+  <p>Appen virker på både computer og telefon.</p>
+
+  <h2 id="g-login">Log ind</h2>
+  <p>Du logger ind med en kode på mail, så der er ingen adgangskode at huske. Kun e-mails, der står på listen under <b>Adgange</b>, kan logge ind.</p>
+  <ol><li>Åbn appen og skriv din e-mail.</li><li>Tryk <b>Send kode</b>.</li>
+    <li>Find mailen med koden, og skriv koden i appen. Mailen indeholder kun koden og intet link.</li>
+    <li>Du forbliver logget ind på den enhed, indtil du trykker <b>Log ud</b>.</li></ol>
+  <p>Kommer der ingen mail, så kig i <b>uønsket post/spam</b>. Det sker ofte første gang. Markér mailen som "ikke uønsket", så kommer de næste i indbakken.</p>
+  <p>Får du beskeden "Den e-mail har ikke adgang", står e-mailen ikke på listen. Bed en anden medarbejder om at tilføje den under Adgange.</p>
+
+  <h2 id="g-kalender">Kalender: se hvem der står til rådighed</h2>
+  <p><b>Kalender</b> er din startside. Den viser, hvor mange der står til rådighed i hvert tidsrum, og hvem det er.</p>
+  <ul><li><b>Måned</b> viser hele måneden som en kalender. Hvert tidsrum vises som en lille mærkat med tiden og antallet.</li>
+    <li><b>Liste</b> viser tidsrummene under hinanden. Tryk <b>▼ Vis navne</b> for at folde navnene ud direkte i listen. Det er hurtigst, når du skal finde nogen til en bestemt dag.</li>
+    <li>Pilene skifter måned, og <b>I dag</b> hopper tilbage til denne måned.</li>
+    <li>Over kalenderen står, hvor mange tidsrum måneden har, og hvor mange der er uden nogen til rådighed.</li></ul>
+  <p>Farverne viser status: rød = <b>ingen endnu</b>, grøn = <b>nogen til rådighed</b> og gul = <b>under det ønskede maks.</b>, hvis der er sat et maks. for tidsrummet.</p>
+  <h3>Ret et tidsrum eller sæt en brobygger på</h3>
+  <p>Tryk på et tidsrum i Måned-visningen, eller tryk <b>Ret / tilføj brobygger</b> i Liste-visningen. Så åbner et vindue, hvor du kan:</p>
+  <ul><li>se alle navne og trykke <b>Fjern</b> ud for en brobygger</li>
+    <li>vælge en brobygger under <b>Sæt en brobygger på…</b> og trykke <b>Tilføj</b>, fx hvis personen har ringet</li>
+    <li>åbne <b>Ret tidsrummet</b> og ændre dato, tidsrum, maks. eller note og trykke <b>Gem ændringer</b></li>
+    <li>trykke <b>Slet tidsrummet</b> eller, hvis det er en del af en serie, <b>Slet dette og senere i serien</b></li></ul>
+  <p>Når du sletter et tidsrum, forsvinder brobyggernes tilmeldinger til det også.</p>
+
+  <h2 id="g-aabn">Åbn tidsrum</h2>
+  <p>Brobyggerne kan kun melde sig til tidsrum, som en medarbejder har åbnet. Det gør du under <b>Åbn tidsrum</b>, og du kan åbne en hel måned på én gang.</p>
+  <ol><li>Vælg <b>Dato</b>. Ved en serie er det første dag.</li>
+    <li>Vælg <b>Tidsrum</b>: Formiddag 08–12, Eftermiddag 12–16 eller <b>Begge</b>.</li>
+    <li><b>Maks. antal til rådighed</b> kan stå tomt, så er der ingen grænse. Det er det normale. Skriv kun et tal, hvis der ikke må være flere end et bestemt antal.</li>
+    <li><b>Note</b> er valgfri og ses af brobyggerne, fx "Kun Aarhus C".</li>
+    <li>Vælg <b>Gentag</b>: Kun denne dag, Hver hverdag (man–fre), Hver uge eller Hver 2. uge. Vælg derefter <b>Til og med</b>.</li>
+    <li>Tryk <b>Opret</b>.</li></ol>
+  <p>Der kan oprettes op til 300 tidsrum ad gangen. En god rutine er at åbne den næste måned, inden den nuværende slutter, så brobyggerne kan melde sig i god tid.</p>
+  <p>Når et tidsrum er begyndt, kan brobyggerne ikke længere melde sig til eller trække sig. Er der sat et maks., og er det nået, kan der heller ikke melde sig flere.</p>
+
+  <h2 id="g-adgange">Adgange: hvem må logge ind</h2>
+  <p>Under <b>Adgange</b> bestemmer du, hvem der kan logge ind, og om de er brobygger eller medarbejder. Appen sender ingen invitation af sig selv. Den mail sender du selv.</p>
+  <h3>Giv adgang til én person</h3>
+  <ol><li>Tryk <b>+ Giv adgang</b>.</li><li>Udfyld <b>Navn</b>, <b>E-mail</b> og <b>Rolle</b>, og tryk <b>Giv adgang</b>.</li>
+    <li>Tryk <b>Kopiér invitation</b> ud for personen i listen, og sæt teksten ind i en mail til vedkommende.</li></ol>
+  <h3>Giv adgang til mange fra Excel</h3>
+  <ol><li>Tryk <b>+ Giv adgang</b> og derefter <b>Hent skabelon</b>, hvis I ikke allerede har en liste.</li>
+    <li>Excel-filen skal have kolonnerne <b>Navn</b> (eller <b>Fornavn</b> og <b>Efternavn</b>), <b>E-mail</b> og eventuelt <b>Rolle</b>. Uden en rolle bliver personen brobygger.</li>
+    <li>Tryk <b>Importér fra Excel</b>, og vælg filen (.xlsx).</li>
+    <li>Appen viser først, hvem der er nye, hvem der allerede har adgang, dubletter og rækker med fejl, med rækkenummeret fra Excel. Intet er gemt endnu.</li>
+    <li>Tryk <b>Giv adgang til …</b>.</li>
+    <li>Tryk <b>Kopiér e-mails</b>, og sæt dem i <b>Bcc</b> i en ny mail. Tryk <b>Kopiér invitationstekst</b>, og sæt den ind som mailens tekst.</li></ol>
+  <h3>Find, sortér og ret</h3>
+  <ul><li>Knapperne <b>Alle</b>, <b>Brobyggere</b> og <b>Medarbejdere</b> filtrerer listen og viser antallet.</li>
+    <li>Søgefeltet finder på navn eller e-mail, mens du skriver.</li>
+    <li>Tryk på en kolonneoverskrift for at sortere, fx <b>Navn</b> for A–Å. Tryk igen for Å–A.</li>
+    <li><b>Status</b> viser, om personen har logget ind, eller om de stadig <b>afventer første login</b>.</li>
+    <li>Rollen skiftes i rullemenuen i personens række.</li>
+    <li><b>Fjern adgang</b> lukker for login. Personen kan ikke logge ind igen, før du giver adgang på ny.</li></ul>
+
+  <h2 id="g-krav">Minimumskrav og opfølgning</h2>
+  <p>Brobyggerne skal stå til rådighed et minimum antal gange pr. periode, og appen holder selv regnskabet. ${kravAntal() ? `Kravet er lige nu <b>${kravAntal()} tidsrum pr. ${PERIODER[kravType()]}</b>.` : 'Der er ikke sat et krav lige nu.'}</p>
+  <h3>Ret kravet</h3>
+  <p>Under <b>Adgange</b> trykker du <b>Ret krav</b>. Vælg antal og periode (måned, kvartal eller halvår), og tryk <b>Gem</b>. Skriv 0 for intet krav. Kravet gælder for alle brobyggere.</p>
+  <h3>Find dem, der mangler</h3>
+  <ol><li>Gå til <b>Adgange</b>, og vælg periode i rullemenuen <b>Periode</b>.</li>
+    <li>Linjen ved siden af viser, hvor mange brobyggere der har færre tidsrum end kravet i perioden.</li>
+    <li>Tryk <b>Mangler tilmelding</b>. Listen viser nu kun dem, der mangler, og kolonnen <b>Tidsrum i perioden</b> viser fx "1 / 4".</li>
+    <li>Tryk <b>Kopiér e-mails</b>, og sæt dem i <b>Bcc</b> i en påmindelse.</li></ol>
+  <p>Brobyggere, der aldrig har logget ind, tæller med som 0.</p>
+  <p>Brobyggerne ser selv en tæller øverst på deres side for denne og næste periode, fx "December 2026 · 1 af 4 – Du mangler 3". Når kravet er nået, står der "✓ Opfyldt".</p>
+
+  <h2 id="g-eksport">Eksport til Outlook og Excel</h2>
+  <p>Under <b>Eksport</b> henter du hele rådighedsplanen for en periode. Vælg <b>Fra</b> og <b>Til og med</b>, og vælg derefter format:</p>
+  <table><tr><th>Knap</th><th>Giver</th><th>Brug den til</th></tr>
+    <tr><td>Hent til Outlook (.ics)</td><td>En kalenderfil. Hvert tidsrum viser antal og navne</td><td>At lægge planen ind i en kalender i Outlook</td></tr>
+    <tr><td>Hent til Excel (.xlsx)</td><td>En Excel-fil med arket <b>Rådighed</b> (en række pr. person pr. tidsrum) og arket <b>Pr. brobygger</b> (antal formiddage, eftermiddage og i alt)</td><td>Overblik, filtrering og statistik</td></tr>
+    <tr><td>eller som .csv</td><td>Samme data som Rådighed-arket, som tekstfil</td><td>Andre systemer, der kun læser CSV</td></tr></table>
+  <p><b>Sådan kommer kalenderfilen ind i Outlook:</b> Dobbeltklik på filen, eller vælg i Outlook på nettet <b>Kalender → Tilføj kalender → Upload fra fil</b>. Læg den gerne i en separat kalender, så den kan slås til og fra.</p>
+  <p>Filerne opdateres ikke af sig selv. Hent en ny, når planen har ændret sig. Den aktuelle plan ser du altid under <b>Kalender</b>.</p>
+
+  <h2 id="g-bb">Det ser brobyggerne</h2>
+  <p>Brobyggerne ser en enkel version med to faner, lavet til telefonen. Så kan du hjælpe dem, hvis de ringer.</p>
+  <ul><li><b>Meld rådighed</b> viser de åbne tidsrum dag for dag. De trykker <b>Jeg kan</b> for at melde sig og <b>Træk tilbage</b> for at fortryde. Filteret <b>Ingen endnu</b> viser tidsrum, hvor ingen har meldt sig.</li>
+    <li><b>Min rådighed</b> viser deres egne tidsrum. Knappen <b>Tilføj til min kalender</b> henter en kalenderfil til Outlook, Google eller iPhone.</li>
+    <li>Øverst ser de minimumskravet: hvor mange de har meldt, og hvor mange de mangler.</li></ul>
+  <p>Brobyggerne ser kun antallet af andre til rådighed, fx "3 står til rådighed", ikke navnene. Navne og e-mails ser kun medarbejdere.</p>
+
+  <h2 id="g-rutiner">Faste rutiner</h2>
+  <table><tr><th>Hvornår</th><th>Opgave</th><th>Hvor</th></tr>
+    <tr><td>Ca. den 20. hver måned</td><td>Åbn næste måneds tidsrum</td><td>Åbn tidsrum</td></tr>
+    <tr><td>Midt i hver periode</td><td>Send påmindelse til dem, der mangler</td><td>Adgange → Mangler tilmelding</td></tr>
+    <tr><td>Når nogen starter</td><td>Giv adgang og send invitation</td><td>Adgange → + Giv adgang</td></tr>
+    <tr><td>Når nogen stopper</td><td>Fjern adgang</td><td>Adgange</td></tr>
+    <tr><td>Hver måned</td><td>Hent en Excel-eksport som sikkerhedskopi</td><td>Eksport</td></tr></table>
+
+  <h2 id="g-problemer">Når noget driller</h2>
+  <table><tr><th>Problem</th><th>Løsning</th></tr>
+    <tr><td>Login-koden kommer ikke</td><td>Kig i uønsket post/spam. Tryk <b>Send ny kode</b> efter et minut</td></tr>
+    <tr><td>"Den e-mail har ikke adgang"</td><td>E-mailen er ikke på listen eller er stavet anderledes. Tjek under Adgange</td></tr>
+    <tr><td>En brobygger kan ikke melde sig</td><td>Tidsrummet er begyndt, eller maks. er nået. Sæt personen på via kalenderen, hvis det giver mening</td></tr>
+    <tr><td>Brobyggerne ser ingen tidsrum</td><td>Der er ikke åbnet tidsrum for perioden. Brug Åbn tidsrum</td></tr>
+    <tr><td>Siden ser gammel ud efter en opdatering</td><td>Genindlæs med Ctrl+F5 på computeren, eller luk og åbn siden på telefonen</td></tr></table>
+  <p>Er du i tvivl, så spørg en anden medarbejder med adgang eller den, der har ansvaret for appen.</p>
+  </div>`;
+}
+
 /* --- Rådgiver: eksport --- */
 function visEksport() {
   const idag = idagKey();
@@ -1198,6 +1327,8 @@ async function efterLogin() {
 /* ---------- Hændelser ---------- */
 document.addEventListener('click', e => {
   if (e.target.matches('[data-luk-bg]')) { state.modal = null; state.import = null; return render(); }
+  const gaa = e.target.closest('[data-gaa]');
+  if (gaa) { e.preventDefault(); document.getElementById(gaa.dataset.gaa)?.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
   const el = e.target.closest('[data-act]');
   if (!el || !A[el.dataset.act]) return;
   if (el.dataset.act === 'ny-paa-dag' && e.target.closest('.v-chip')) return;
