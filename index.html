@@ -130,6 +130,23 @@ table.tab-l{width:100%;border-collapse:collapse;font-size:14px}
 .status.del{background:var(--del-50);color:var(--del)}
 .status.fuld{background:var(--ok-50);color:var(--ok)}
 .tabel-wrap{overflow-x:auto}
+.import-linje{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);font-size:14px}
+.import-tal{display:flex;flex-wrap:wrap;gap:6px}
+.modal details summary{font-size:14px}
+.krav{margin-bottom:16px;display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.krav-linje{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.krav-linje>div{flex:1;min-width:0}
+.krav-bar{height:6px;border-radius:99px;background:var(--line2);overflow:hidden;margin-top:5px;max-width:260px}
+.krav-bar i{display:block;height:100%;background:var(--del)}
+.krav-linje.ok .krav-bar i{background:var(--ok)}
+.krav-status{font-weight:700;font-size:14px;white-space:nowrap;color:var(--del)}
+.krav-linje.ok .krav-status{color:var(--ok)}
+.periode-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px;padding:12px 14px}
+.periode-valg{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.periode-valg .inp,.krav-form .inp{width:auto;min-height:36px;padding:6px 8px}
+.krav-ret{flex-basis:100%}
+.krav-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.krav-form input{width:76px!important}
 .sort{all:unset;cursor:pointer;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap}
 .sort:hover,.sort.on{color:var(--ink)}
 .sort span{font-size:10px;opacity:.7}
@@ -248,6 +265,21 @@ const slotAf = v => tidKey(v.start_tid) < '12:00' ? 'f' : 'e';
 const slotNavn = v => SLOTS[slotAf(v)].navn;
 const tidsrum = v => `${fTid(v.start_tid)}–${fTid(v.slut_tid)}`;
 const kortTid = v => `${fTid(v.start_tid).slice(0, 2)}–${fTid(v.slut_tid).slice(0, 2)}`;
+// Perioder for minimumskravet: måned, kvartal eller halvår (kalenderbaseret)
+const PERIODER = {maaned: 'måned', kvartal: 'kvartal', halvaar: 'halvår'};
+const stort = t => t.charAt(0).toUpperCase() + t.slice(1);
+function periodeAf(key, type) {
+  const y = +key.slice(0, 4), m = +key.slice(5, 7);
+  const len = type === 'kvartal' ? 3 : type === 'halvaar' ? 6 : 1;
+  const fm = Math.floor((m - 1) / len) * len + 1, nm = fm + len;
+  const mm = x => String(x).padStart(2, '0');
+  const start = `${y}-${mm(fm)}-01`, slut = nm > 12 ? `${y + 1}-${mm(nm - 12)}-01` : `${y}-${mm(nm)}-01`;
+  const navn = type === 'kvartal' ? `${(fm - 1) / 3 + 1}. kvartal ${y}` : type === 'halvaar' ? `${fm === 1 ? 1 : 2}. halvår ${y}`
+    : stort(keyDato(start, {month: 'long', year: 'numeric'}));
+  return {start, slut, navn, fra: lokal(start).toISOString(), til: lokal(slut).toISOString()};
+}
+const kravAntal = () => state.inds?.krav_antal || 0;
+const kravType = () => state.inds?.krav_periode || 'maaned';
 function vagtTider(dato, s) {
   return {titel: 'Rådighed ' + SLOTS[s].navn.toLowerCase(), start_tid: lokal(dato, SLOTS[s].fra).toISOString(), slut_tid: lokal(dato, SLOTS[s].til).toISOString()};
 }
@@ -299,7 +331,14 @@ async function lavSupabaseStore() {
     async serieIds(serie, fra) { return ok(await sb.from('vagter').select('id').eq('serie', serie).gte('start_tid', fra)).map(r => r.id); },
     async profiler() { return ok(await sb.from('profiler').select('*').order('navn')); },
     async inviterede() { return ok(await sb.from('inviterede').select('*').order('navn')); },
+    async indstillinger() {
+      const {data, error} = await sb.from('indstillinger').select('krav_antal,krav_periode').eq('id', 1).maybeSingle();
+      if (error) { console.warn('Minimumskrav ikke slået til:', error.message); return null; }
+      return data;
+    },
+    async gemIndstillinger(f) { ok(await sb.from('indstillinger').update(f).eq('id', 1)); },
     async inviter(r) { ok(await sb.from('inviterede').insert(r)); },
+    async inviterMange(liste) { for (let i = 0; i < liste.length; i += 200) ok(await sb.from('inviterede').insert(liste.slice(i, i + 200))); },
     async retInvitation(email, f) { ok(await sb.from('inviterede').update(f).eq('email', email)); },
     async fjernInvitation(email) { ok(await sb.from('inviterede').delete().eq('email', email)); },
   };
@@ -326,15 +365,16 @@ function seedDemo() {
   for (let u = 0; u < 10; u++) for (let dag = 0; dag < 5; dag++) for (const sl of ['f', 'e']) {
     const v = {id: uid(), ...vagtTider(keyPlus(mandag, u * 7 + dag), sl), sted: null, beskrivelse: '', pladser: INGEN_GRAENSE, serie: serier[sl], oprettet: new Date().toISOString()};
     vagter.push(v);
-    const antal = (n++ * 7 + u * 3 + dag) % 5;
-    for (let i = 0; i < antal; i++) tilm.push({vagt_id: v.id, bruger_id: bb[(n + i * 2) % bb.length].id});
+    // Forskellig aktivitet: nogle melder sig ofte, andre sjældent eller aldrig
+    const pct = [35, 20, 8, 3, 0]; n++;
+    bb.forEach((b, i) => { if ((n * 31 + i * 17 + u * 7) % 100 < pct[i]) tilm.push({vagt_id: v.id, bruger_id: b.id}); });
   }
   // fjern dobbelte tilmeldinger
   const set = new Set();
   return {profiler: folk, inviterede, vagter, tilmeldinger: tilm.filter(t => { const k = t.vagt_id + t.bruger_id; if (set.has(k)) return false; set.add(k); return true; })};
 }
 function lavDemoStore() {
-  const KEY = 'vagtplan-demo-v4', SKEY = 'vagtplan-demo-email';
+  const KEY = 'vagtplan-demo-v5', SKEY = 'vagtplan-demo-email';
   let db = JSON.parse(localStorage.getItem(KEY) || 'null') || seedDemo();
   const gem = () => localStorage.setItem(KEY, JSON.stringify(db));
   gem();
@@ -392,9 +432,12 @@ function lavDemoStore() {
     async serieIds(serie, fra) { kunRg(); return db.vagter.filter(v => v.serie === serie && v.start_tid >= fra).map(v => v.id); },
     async profiler() { kunRg(); return [...db.profiler].sort((a, b) => a.navn.localeCompare(b.navn, 'da')); },
     async inviterede() { kunRg(); return [...db.inviterede].sort((a, b) => a.navn.localeCompare(b.navn, 'da')); },
+    async indstillinger() { return {...(db.indstillinger ||= {krav_antal: 4, krav_periode: 'maaned'})}; },
+    async gemIndstillinger(f) { await vent(); kunRg(); db.indstillinger = {...db.indstillinger, ...f}; gem(); },
     async inviter(r) { await vent(); kunRg(); r = {...r, email: r.email.toLowerCase()}; if (db.inviterede.some(i => i.email === r.email)) fejl('duplicate key');
       db.inviterede.push({...r, oprettet: new Date().toISOString()});
       const p = db.profiler.find(p => p.email === r.email); if (p) Object.assign(p, {navn: r.navn, rolle: r.rolle, aktiv: true}); gem(); },
+    async inviterMange(liste) { for (const r of liste) await this.inviter(r); },
     async retInvitation(email, f) { await vent(); kunRg(); Object.assign(db.inviterede.find(i => i.email === email), f);
       const p = db.profiler.find(p => p.email === email); if (p) Object.assign(p, f); gem(); },
     async fjernInvitation(email) { await vent(); kunRg(); db.inviterede = db.inviterede.filter(i => i.email !== email);
@@ -450,7 +493,7 @@ const csvFelt = s => { s = String(s ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.
 const state = {
   bruger: null, tab: null, vagter: [], profiler: [], inviterede: [],
   maaned: idagKey().slice(0, 7), visning: innerWidth < 820 ? 'liste' : 'maaned',
-  kunLedige: false, aabne: new Set(), adg: {filter: 'alle', soeg: '', sort: 'navn', retning: 1, nyAaben: false}, login: {trin: 'email', email: ''}, opretDato: null, modal: null, travl: false,
+  kunLedige: false, aabne: new Set(), adg: {filter: 'alle', soeg: '', sort: 'navn', retning: 1, nyAaben: false, periode: null}, inds: null, login: {trin: 'email', email: ''}, opretDato: null, modal: null, travl: false,
 };
 let store;
 const TABS = {
@@ -484,13 +527,16 @@ async function hent() {
   const b = state.bruger;
   const idag = lokal(idagKey(), '00:00');
   if (b.rolle === 'brobygger') {
-    state.vagter = await store.vagter(idag.toISOString(), new Date(idag.getTime() + 200 * 864e5).toISOString());
+    // Fra starten af den aktuelle kravperiode, så tælleren også medregner tidsrum, der allerede er gået
+    const fra = kravAntal() ? periodeAf(idagKey(), kravType()).fra : idag.toISOString();
+    state.vagter = await store.vagter(fra, new Date(idag.getTime() + 200 * 864e5).toISOString());
   } else if (state.tab === 'kalender') {
     const [fra, til] = gitterInterval(state.maaned);
     [state.vagter, state.profiler] = await Promise.all([store.vagter(lokal(fra).toISOString(), lokal(til).toISOString()), store.profiler()]);
   } else if (state.tab === 'brobyggere') {
-    [state.inviterede, state.profiler, state.vagter] = await Promise.all([
-      store.inviterede(), store.profiler(), store.vagter(idag.toISOString(), new Date(idag.getTime() + 366 * 864e5).toISOString())]);
+    state.inds = await store.indstillinger().catch(() => null);
+    const p = valgtPeriode();
+    [state.inviterede, state.profiler, state.vagter] = await Promise.all([store.inviterede(), store.profiler(), store.vagter(p.fra, p.til)]);
   }
 }
 async function genindlaes() { await travl(async () => { await hent(); render(); }); }
@@ -546,6 +592,18 @@ function renderLogin() {
 }
 
 const erMin = v => v.tilmeldte.some(t => t.bruger_id === state.bruger.id);
+function kravBoks() {
+  const krav = kravAntal(); if (!krav) return '';
+  const nu = periodeAf(idagKey(), kravType()), naeste = periodeAf(nu.slut, kravType());
+  const linje = p => {
+    const n = state.vagter.filter(v => v.start_tid >= p.fra && v.start_tid < p.til && erMin(v)).length, mangler = Math.max(krav - n, 0);
+    return `<div class="krav-linje ${mangler ? 'mangler' : 'ok'}">
+      <div><b>${h(p.navn)}</b> <span class="muted">· ${n} af ${krav}</span>
+        <div class="krav-bar"><i style="width:${Math.min(100, n / krav * 100)}%"></i></div></div>
+      <span class="krav-status">${mangler ? `Du mangler ${mangler}` : '✓ Opfyldt'}</span></div>`;
+  };
+  return `<div class="panel krav"><div class="muted lille-t">Krav: mindst ${krav} tidsrum pr. ${PERIODER[kravType()]}</div>${linje(nu)}${linje(naeste)}</div>`;
+}
 function pladsLinje(v) {
   if (!harGraense(v)) return `<div class="plads">${v.antal_tilmeldt ? `${v.antal_tilmeldt} står til rådighed` : 'Ingen endnu'}</div>`;
   const mangler = Math.max(v.pladser - v.antal_tilmeldt, 0);
@@ -595,6 +653,7 @@ function visVagter() {
       <p>Du står til rådighed ${antal} ${antal === 1 ? 'gang' : 'gange'} fremover.</p></div>
     <div class="filter"><button class="chip ${state.kunLedige ? '' : 'on'}" data-act="ledige" data-v="0">Alle</button>
       <button class="chip ${state.kunLedige ? 'on' : ''}" data-act="ledige" data-v="1">Ingen endnu</button></div></div>
+    ${kravBoks()}
     <div class="vagter">${liste.length ? grupperDage(liste) : `<div class="tom-tilstand panel">Der er ingen ${state.kunLedige ? 'tidsrum uden nogen til rådighed' : 'åbne tidsrum'} lige nu.</div>`}</div>`;
 }
 function mineKommende() {
@@ -605,6 +664,7 @@ function visMine() {
   const liste = mineKommende();
   return `<div class="hoved"><div><h1>Min rådighed</h1><p>${liste.length ? `Du står til rådighed ${liste.length} ${liste.length === 1 ? 'gang' : 'gange'} fremover.` : 'Du har ikke meldt dig til rådighed endnu.'}</p></div>
     ${liste.length ? `<button class="btn" data-act="ics-mine">📅 Tilføj til min kalender</button>` : ''}</div>
+    ${kravBoks()}
     ${liste.length ? `<p class="muted lille-t" style="margin:-6px 0 16px">Knappen henter en kalenderfil med din rådighed. Åbn den, så lægges tiderne i din kalender (Outlook, Google, iPhone). Har du meldt dig til flere, så hent filen igen.</p>` : ''}
     <div class="vagter">${liste.length ? grupperDage(liste, true) : `<div class="tom-tilstand panel">Meld dig under <button class="lnk" data-act="tab" data-tab="vagter">Meld rådighed</button>.</div>`}</div>`;
 }
@@ -764,8 +824,81 @@ function opdaterOpretPreview() {
   info.textContent = r.liste.length > 1 ? `Første ${fDato(r.liste[0].start_tid, {day: 'numeric', month: 'short'})}, sidste ${fDato(r.liste.at(-1).start_tid, {day: 'numeric', month: 'short', year: 'numeric'})}` : '';
 }
 
+/* --- Excel-import af adgange --- */
+let XLSX_LIB = null;
+async function hentXlsx() {
+  return XLSX_LIB ||= await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const norm_hd = t => String(t || '').toLowerCase().replace(/[^a-zæøå]/g, '');
+function tolkRaekker(raekker) {
+  // Find overskriftsrækken: første række med en e-mail-agtig kolonne
+  const hIdx = raekker.findIndex(r => r.some(c => /^(email|epost|mail|emailadresse|mailadresse)$/.test(norm_hd(c))));
+  const hd = hIdx >= 0 ? raekker[hIdx].map(norm_hd) : [];
+  const kol = navne => hd.findIndex(c => navne.includes(c));
+  let iMail = kol(['email', 'epost', 'mail', 'emailadresse', 'mailadresse']);
+  const iNavn = kol(['navn', 'fuldtnavn', 'name', 'fuldenavn']), iFor = kol(['fornavn', 'firstname']), iEfter = kol(['efternavn', 'lastname', 'eftern']);
+  const iRolle = kol(['rolle', 'type', 'role']);
+  const data = raekker.slice(hIdx + 1);
+  if (iMail < 0) { // ingen overskrift: gæt kolonnen ud fra indholdet
+    const bredde = Math.max(0, ...raekker.map(r => r.length));
+    for (let c = 0; c < bredde && iMail < 0; c++) if (raekker.filter(r => EMAIL_RE.test(String(r[c] || '').trim())).length >= Math.max(1, raekker.length / 2)) iMail = c;
+  }
+  const kendte = new Set(state.inviterede.map(i => i.email)), set = new Set();
+  const res = {nye: [], findes: [], dubletter: [], fejl: []};
+  data.forEach((r, n) => {
+    const cell = i => i >= 0 ? String(r[i] ?? '').trim() : '';
+    if (!r.some(c => String(c ?? '').trim())) return; // tom række
+    const email = cell(iMail).toLowerCase().replace(/^mailto:/, '');
+    const navn = (cell(iNavn) || [cell(iFor), cell(iEfter)].filter(Boolean).join(' ')).replace(/\s+/g, ' ');
+    const rolle = /medarb|rådgiv|raadgiv|ansat|koordinator/i.test(cell(iRolle)) ? 'raadgiver' : 'brobygger';
+    const raekke = (hIdx >= 0 ? hIdx + 2 : 1) + n;
+    const r2 = {navn, email, rolle, raekke};
+    if (!EMAIL_RE.test(email)) res.fejl.push({...r2, grund: email ? 'Ugyldig e-mail' : 'Mangler e-mail'});
+    else if (!navn) res.fejl.push({...r2, grund: 'Mangler navn'});
+    else if (kendte.has(email)) res.findes.push(r2);
+    else if (set.has(email)) res.dubletter.push(r2);
+    else { set.add(email); res.nye.push(r2); }
+  });
+  return res;
+}
+function importModal() {
+  const im = state.import; if (!im) return '';
+  const tabel = (liste, grund) => `<div class="tabel-wrap" style="max-height:260px;overflow:auto"><table class="tab-l"><thead><tr><th>Række</th><th>Navn</th><th>E-mail</th><th>${grund ? 'Problem' : 'Rolle'}</th></tr></thead><tbody>
+    ${liste.map(r => `<tr><td class="muted">${r.raekke}</td><td>${h(r.navn) || '<span class="muted">–</span>'}</td><td>${h(r.email) || '<span class="muted">–</span>'}</td><td>${grund ? h(r.grund) : ROLLER[r.rolle]}</td></tr>`).join('')}</tbody></table></div>`;
+  const indhold = im.faerdig ? `
+      <p style="margin:0"><b>${im.nye.length}</b> har nu adgang. Der sendes ikke automatisk en mail – send invitationen selv:</p>
+      <ol class="muted" style="margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:6px">
+        <li><button class="btn sek lille" data-act="kopier-import-mails">Kopiér e-mails (${im.nye.length})</button> og sæt dem i <b>Bcc</b> i en ny mail.</li>
+        <li><button class="btn sek lille" data-act="kopier-faelles-inv">Kopiér invitationstekst</button> og sæt den ind som mailens tekst.</li></ol>
+      <div class="form-fod"><button class="btn" data-act="luk-import">Færdig</button></div>`
+    : `
+      <p style="margin:0" class="muted">Fra <b>${h(im.filnavn)}</b>. Intet er gemt endnu.</p>
+      <div class="import-tal"><span class="status fuld">${im.nye.length} nye</span>
+        ${im.findes.length ? `<span class="status del">${im.findes.length} har allerede adgang</span>` : ''}
+        ${im.dubletter.length ? `<span class="status del">${im.dubletter.length} dubletter i filen</span>` : ''}
+        ${im.fejl.length ? `<span class="status tom">${im.fejl.length} med fejl</span>` : ''}</div>
+      ${im.nye.length ? tabel(im.nye) : '<p class="muted">Der er ingen nye personer i filen.</p>'}
+      ${im.fejl.length ? `<details><summary class="lnk">Vis rækker med fejl (springes over)</summary>${tabel(im.fejl, true)}</details>` : ''}
+      ${im.findes.length ? `<details><summary class="lnk">Vis dem, der allerede har adgang (springes over)</summary>${tabel(im.findes)}</details>` : ''}
+      <div class="form-fod"><button class="btn" data-act="gem-import" ${im.nye.length ? '' : 'disabled'}>Giv adgang til ${im.nye.length}</button>
+        <button class="btn sek" data-act="luk-import">Annullér</button></div>`;
+  return `<div class="modal-bg" data-luk-bg><div class="modal" style="max-width:720px" role="dialog" aria-modal="true" aria-labelledby="imp-titel">
+    <div class="modal-hd"><h2 id="imp-titel">${im.faerdig ? 'Import gennemført' : 'Importér adgange'}</h2><button class="x" data-act="luk-import" aria-label="Luk">×</button></div>
+    ${indhold}</div></div>`;
+}
+
 /* --- Rådgiver: adgange (medarbejdere og brobyggere) --- */
 const ROLLER = {brobygger: 'Brobygger', raadgiver: 'Medarbejder'};
+const valgtPeriode = () => periodeAf(state.adg.periode || idagKey(), kravType());
+function periodeValg() {
+  const valgt = valgtPeriode().start;
+  let p = periodeAf(idagKey(), kravType());
+  for (let i = 0; i < 3; i++) p = periodeAf(keyPlus(p.start, -1), kravType());
+  const ud = [];
+  for (let i = 0; i < 7; i++) { ud.push(`<option value="${p.start}" ${p.start === valgt ? 'selected' : ''}>${h(p.navn)}</option>`); p = periodeAf(p.slut, kravType()); }
+  return ud.join('');
+}
 function sorterKnap(felt, tekst) {
   const a = state.adg, aktiv = a.sort === felt;
   return `<th><button class="sort ${aktiv ? 'on' : ''}" data-act="adg-sort" data-felt="${felt}" aria-sort="${aktiv ? (a.retning > 0 ? 'ascending' : 'descending') : 'none'}">${tekst} <span aria-hidden="true">${aktiv ? (a.retning > 0 ? '▲' : '▼') : '↕'}</span></button></th>`;
@@ -773,15 +906,20 @@ function sorterKnap(felt, tekst) {
 function visBrobyggere() {
   const a = state.adg;
   const prof = Object.fromEntries(state.profiler.map(p => [p.email, p]));
-  const kommende = {};
-  for (const v of state.vagter) for (const t of v.tilmeldte) kommende[t.bruger_id] = (kommende[t.bruger_id] || 0) + 1;
+  const krav = kravAntal(), periode = valgtPeriode();
+  const iPeriode = {};
+  for (const v of state.vagter) for (const t of v.tilmeldte) iPeriode[t.bruger_id] = (iPeriode[t.bruger_id] || 0) + 1;
+  // Brobyggere, der aldrig har logget ind, tæller som 0
   const alle = state.inviterede.map(i => {
     const p = prof[i.email];
-    return {...i, logget: !!p, kommende: p && i.rolle === 'brobygger' ? (kommende[p.id] || 0) : -1};
+    return {...i, logget: !!p, kommende: i.rolle === 'brobygger' ? (p ? iPeriode[p.id] || 0 : 0) : -1};
   });
-  const antal = {alle: alle.length, brobygger: alle.filter(x => x.rolle === 'brobygger').length, raadgiver: alle.filter(x => x.rolle === 'raadgiver').length};
+  const mangler = x => x.rolle === 'brobygger' && krav && x.kommende < krav;
+  const antal = {alle: alle.length, brobygger: alle.filter(x => x.rolle === 'brobygger').length, raadgiver: alle.filter(x => x.rolle === 'raadgiver').length,
+    mangler: alle.filter(mangler).length};
   const q = a.soeg.trim().toLowerCase();
-  const liste = alle.filter(x => (a.filter === 'alle' || x.rolle === a.filter) && (!q || x.navn.toLowerCase().includes(q) || x.email.includes(q)));
+  const liste = alle.filter(x => (a.filter === 'alle' || (a.filter === 'mangler' ? mangler(x) : x.rolle === a.filter))
+    && (!q || x.navn.toLowerCase().includes(q) || x.email.includes(q)));
   const cmp = {
     navn: (x, y) => x.navn.localeCompare(y.navn, 'da'),
     rolle: (x, y) => x.rolle.localeCompare(y.rolle) || x.navn.localeCompare(y.navn, 'da'),
@@ -789,13 +927,14 @@ function visBrobyggere() {
     kommende: (x, y) => (x.kommende - y.kommende) || x.navn.localeCompare(y.navn, 'da'),
   }[a.sort];
   liste.sort((x, y) => a.retning * cmp(x, y));
+  state.adg.synlige = liste.map(x => x.email);
   const rk = liste.map(i => {
     const mig = i.email === state.bruger.email;
     return `<tr><td><b>${h(i.navn)}</b><div class="muted lille-t">${h(i.email)}</div></td>
       <td><select class="inp" style="min-height:36px;padding:6px 8px;width:auto" data-chg="rolle" data-email="${h(i.email)}" ${mig ? 'disabled' : ''} aria-label="Rolle for ${h(i.navn)}">
         ${Object.entries(ROLLER).map(([k, t]) => `<option value="${k}" ${i.rolle === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td>${i.logget ? '<span class="status fuld">Har logget ind</span>' : '<span class="status del">Afventer første login</span>'}</td>
-      <td>${i.kommende >= 0 ? i.kommende : '<span class="muted">–</span>'}</td>
+      <td>${i.kommende < 0 ? '<span class="muted">–</span>' : krav ? `<span class="status ${i.kommende >= krav ? 'fuld' : i.kommende ? 'del' : 'tom'}">${i.kommende} / ${krav}</span>` : i.kommende}</td>
       <td style="white-space:nowrap"><button class="btn sek lille" data-act="kopier-inv" data-email="${h(i.email)}">Kopiér invitation</button>
         ${mig ? '' : `<button class="btn fare lille" data-act="fjern-inv" data-email="${h(i.email)}">Fjern adgang</button>`}</td></tr>`;
   }).join('');
@@ -808,13 +947,29 @@ function visBrobyggere() {
       <label class="f">Rolle<select class="inp" name="rolle">${Object.entries(ROLLER).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
       <button class="btn" type="submit">Giv adgang</button>
       <p class="muted lille-t">Der sendes ikke automatisk en mail. Brug <b>Kopiér invitation</b> og send teksten til personen.</p>
-    </form></details>
+    </form>
+    <div class="import-linje"><b>Mange på én gang?</b>
+      <label class="btn sek lille">📄 Importér fra Excel<input type="file" accept=".xlsx,.xls" data-chg="import-fil" hidden></label>
+      <button class="lnk lille-t" data-act="hent-skabelon">Hent skabelon</button>
+      <span class="muted lille-t">Kolonnerne Navn (eller Fornavn + Efternavn), E-mail og evt. Rolle.</span></div>
+    </details>
+    <div class="panel periode-bar">
+      <label class="periode-valg">Periode <select class="inp" data-chg="adg-periode" aria-label="Vælg periode">${periodeValg()}</select></label>
+      <span class="muted lille-t" style="flex:1 1 220px">${krav
+        ? `<b style="color:var(--ink)">${antal.mangler} af ${antal.brobygger}</b> brobyggere har færre end ${krav} tidsrum i ${h(periode.navn.toLowerCase())}.`
+        : state.inds ? 'Der er ikke sat et minimumskrav.' : 'Minimumskrav er ikke slået til i databasen endnu.'}</span>
+      ${a.filter === 'mangler' && liste.length ? `<button class="btn sek lille" data-act="kopier-mails">Kopiér e-mails (${liste.length})</button>` : ''}
+      ${state.inds ? `<details class="krav-ret"><summary class="lnk">Ret krav</summary>
+        <form data-form="krav" class="krav-form">Mindst <input class="inp" name="krav_antal" type="number" min="0" max="100" value="${state.inds.krav_antal}" aria-label="Antal tidsrum">
+          tidsrum pr. <select class="inp" name="krav_periode" aria-label="Periode">${Object.entries(PERIODER).map(([k, t]) => `<option value="${k}" ${kravType() === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          <button class="btn lille" type="submit">Gem</button><span class="muted lille-t">0 = intet krav</span></form></details>` : ''}
+    </div>
     <div class="adg-værktøj">
-      <div class="filter">${chip('alle', 'Alle')}${chip('brobygger', 'Brobyggere')}${chip('raadgiver', 'Medarbejdere')}</div>
+      <div class="filter">${chip('alle', 'Alle')}${chip('brobygger', 'Brobyggere')}${chip('raadgiver', 'Medarbejdere')}${krav ? chip('mangler', 'Mangler tilmelding') : ''}</div>
       <input class="inp adg-soeg" id="adg-soeg" type="search" placeholder="Søg på navn eller e-mail" value="${h(a.soeg)}" aria-label="Søg på navn eller e-mail">
     </div>
     <div class="panel tabel-wrap" style="padding:8px 10px"><table class="tab-l"><thead><tr>
-      ${sorterKnap('navn', 'Navn')}${sorterKnap('rolle', 'Rolle')}${sorterKnap('status', 'Status')}${sorterKnap('kommende', 'Kommende rådighed')}<th></th></tr></thead>
+      ${sorterKnap('navn', 'Navn')}${sorterKnap('rolle', 'Rolle')}${sorterKnap('status', 'Status')}${sorterKnap('kommende', 'Tidsrum i perioden')}<th></th></tr></thead>
       <tbody>${rk || `<tr><td colspan="5" class="muted">${q ? 'Ingen matcher søgningen.' : 'Ingen endnu.'}</td></tr>`}</tbody></table>
       ${liste.length ? `<p class="muted lille-t" style="margin:8px 10px 2px">Viser ${liste.length} af ${alle.length}</p>` : ''}</div>`;
 }
@@ -854,6 +1009,37 @@ const A = {
     if (!confirm(`Træk din rådighed tilbage ${v ? fLang(v.start_tid) + ' kl. ' + tidsrum(v) : ''}?`)) return;
     await travl(async () => { await store.afmeld(el.dataset.id, state.bruger.id); toast('Din rådighed er trukket tilbage.'); });
     await genindlaes();
+  },
+  async 'hent-skabelon'() {
+    await travl(async () => {
+      const X = await hentXlsx();
+      const ark = X.utils.aoa_to_sheet([['Navn', 'E-mail', 'Rolle'], ['Anna Eksempel', 'anna@eksempel.dk', 'Brobygger'], ['Ole Eksempel', 'ole@eksempel.dk', 'Medarbejder']]);
+      ark['!cols'] = [{wch: 28}, {wch: 34}, {wch: 14}];
+      const bog = X.utils.book_new(); X.utils.book_append_sheet(bog, ark, 'Adgange');
+      X.writeFile(bog, 'adgange-skabelon.xlsx');
+    });
+  },
+  async 'gem-import'() {
+    const im = state.import;
+    await travl(async () => {
+      await store.inviterMange(im.nye.map(({navn, email, rolle}) => ({navn, email, rolle})));
+      im.faerdig = true; await hent(); render();
+    });
+  },
+  'luk-import'() { state.import = null; state.modal = null; render(); },
+  async 'kopier-import-mails'() {
+    const mails = state.import.nye.map(r => r.email).join('; ');
+    try { await navigator.clipboard.writeText(mails); toast('E-mails kopieret – sæt dem i Bcc.'); } catch { prompt('Kopiér e-mails:', mails); }
+  },
+  async 'kopier-faelles-inv'() {
+    const url = CFG.appUrl || location.href.split(/[?#]/)[0];
+    const tekst = `Hej\n\nDu har nu adgang til Rådighedsvagt, hvor du melder ind, hvornår du kan stå til rådighed som brobygger:\n${url}\n\nLog ind med den e-mail, du har modtaget denne mail på. Du får en kode på mail – der er ingen adgangskode. Kan du ikke finde mailen, så kig i spam/uønsket post.\n`;
+    try { await navigator.clipboard.writeText(tekst); toast('Invitationsteksten er kopieret.'); } catch { prompt('Kopiér teksten:', tekst); }
+  },
+  async 'kopier-mails'() {
+    const mails = (state.adg.synlige || []).join('; ');
+    try { await navigator.clipboard.writeText(mails); toast(`${state.adg.synlige.length} e-mails kopieret – sæt dem ind i Bcc i en mail.`); }
+    catch { prompt('Kopiér e-mails:', mails); }
   },
   'adg-filter'(el) { state.adg.filter = el.dataset.v; render(); },
   'adg-sort'(el) { const a = state.adg, f = el.dataset.felt; a.retning = a.sort === f ? -a.retning : 1; a.sort = f; render(); },
@@ -930,6 +1116,11 @@ const FORMS = {
     const {felter} = laesVagtForm(f);
     await travl(async () => { await store.retVagt(f.dataset.id, felter); await hent(); render(); toast('Ændringerne er gemt.'); });
   },
+  async krav(f) {
+    const ny = {krav_antal: Math.max(0, Math.min(100, parseInt(f.krav_antal.value, 10) || 0)), krav_periode: f.krav_periode.value};
+    await travl(async () => { await store.gemIndstillinger(ny); state.adg.periode = null; await hent(); render();
+      toast(ny.krav_antal ? `Kravet er nu mindst ${ny.krav_antal} tidsrum pr. ${PERIODER[ny.krav_periode]}.` : 'Minimumskravet er slået fra.'); });
+  },
   async inviter(f) {
     const r = {navn: f.navn.value.trim(), email: f.email.value.trim().toLowerCase(), rolle: f.rolle.value};
     await travl(async () => { await store.inviter(r); await hent(); render(); toast(`${r.navn} har nu adgang. Husk at sende invitationen.`); });
@@ -968,12 +1159,13 @@ async function efterLogin() {
   state.bruger = s;
   if (skift || !TABS[s.rolle].some(([k]) => k === state.tab)) state.tab = TABS[s.rolle][0][0];
   state.modal = null;
+  state.inds = await store.indstillinger().catch(() => null);
   await hent(); render();
 }
 
 /* ---------- Hændelser ---------- */
 document.addEventListener('click', e => {
-  if (e.target.matches('[data-luk-bg]')) { state.modal = null; return render(); }
+  if (e.target.matches('[data-luk-bg]')) { state.modal = null; state.import = null; return render(); }
   const el = e.target.closest('[data-act]');
   if (!el || !A[el.dataset.act]) return;
   if (el.dataset.act === 'ny-paa-dag' && e.target.closest('.v-chip')) return;
@@ -992,12 +1184,24 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.closest('#opret-form')) opdaterOpretPreview();
+  if (el.dataset.chg === 'import-fil') {
+    const fil = el.files?.[0]; el.value = ''; if (!fil) return;
+    await travl(async () => {
+      const X = await hentXlsx();
+      const bog = X.read(await fil.arrayBuffer(), {type: 'array'});
+      const raekker = X.utils.sheet_to_json(bog.Sheets[bog.SheetNames[0]], {header: 1, defval: '', raw: false});
+      state.import = {...tolkRaekker(raekker), filnavn: fil.name};
+      state.modal = importModal; render();
+    });
+    return;
+  }
+  if (el.dataset.chg === 'adg-periode') { state.adg.periode = el.value; await genindlaes(); return; }
   if (el.dataset.chg === 'rolle') {
     await travl(async () => { await store.retInvitation(el.dataset.email, {rolle: el.value}); await hent(); render(); toast('Rollen er ændret.'); });
   }
 });
 document.addEventListener('toggle', e => { if (e.target.id === 'adg-ny') state.adg.nyAaben = e.target.open; }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) { state.modal = null; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal) { state.modal = null; state.import = null; render(); } });
 // Hold planen frisk: hent igen når fanen bliver synlig og hvert 2. minut
 async function stilleOpdatering() {
   if (!state.bruger || state.modal || state.travl || document.hidden || ['opret', 'eksport'].includes(state.tab)) return;
