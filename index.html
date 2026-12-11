@@ -589,6 +589,7 @@ function renderLogin() {
     <button class="btn sek lille" data-act="demo-login" data-email="linda@demo.dk">Prøv som medarbejder</button></div></div>` : '';
   app.innerHTML = `<div class="login"><div class="login-kort">
     <div class="brand">${LOGO}<div>Rådighedsvagt<small>Meld dig til rådighed som brobygger</small></div></div>
+    ${L.udloebet ? `<div class="boks">Du er logget ud, fordi appen ikke har været brugt i ${INAKTIV_DAGE} dage på denne enhed. Log ind igen med en kode.</div>` : ''}
     ${L.inaktiv ? `<div class="boks">Din adgang er ikke aktiv længere. Kontakt din rådgiver, hvis det er en fejl.</div>` : ''}
     ${L.trin === 'email' ? `
       <div><h1>Log ind</h1><p class="muted" style="margin:6px 0 0">Skriv din e-mail. Vi sender dig en kode – du skal ikke huske nogen adgangskode.</p></div>
@@ -1159,7 +1160,7 @@ const A = {
   async tab(el) { state.tab = el.dataset.tab; state.opretDato = null; scrollTo(0, 0); await genindlaes(); },
   async logud() { await store.logUd(); state.bruger = null; state.login = {trin: 'email', email: ''}; render(); },
   'nulstil-demo'() { if (confirm('Nulstil demo-data?')) { store.nulstil(); location.reload(); } },
-  async 'demo-login'(el) { await travl(async () => { await store.verificer(el.dataset.email, '123456'); await efterLogin(); }); },
+  async 'demo-login'(el) { await travl(async () => { await store.verificer(el.dataset.email, '123456'); markerAktiv(); await efterLogin(); }); },
   'login-tilbage'() { state.login = {trin: 'email', email: state.login.email}; render(); },
   async 'login-igen'() { await travl(async () => { await store.sendKode(state.login.email); toast('Ny kode sendt.'); }); },
   async tag(el) {
@@ -1263,7 +1264,7 @@ const FORMS = {
     await travl(async () => { await store.sendKode(email); state.login = {trin: 'kode', email}; render(); });
   },
   async 'login-kode'(f) {
-    await travl(async () => { await store.verificer(state.login.email, f.kode.value.trim()); await efterLogin(); });
+    await travl(async () => { await store.verificer(state.login.email, f.kode.value.trim()); markerAktiv(); await efterLogin(); });
   },
   async 'opret-vagt'(f) {
     const r = byggeVagter(f); if (r.fejl) return toast(r.fejl, true);
@@ -1314,10 +1315,21 @@ const FORMS = {
     });
   },
 };
-async function efterLogin() {
+// Automatisk log ud efter 14 dage uden brug (på denne enhed)
+const INAKTIV_DAGE = 14, AKTIV_KEY = 'vagtplan-sidst-aktiv';
+function markerAktiv() { try { localStorage.setItem(AKTIV_KEY, String(Date.now())); } catch {} }
+function forLaengeSiden() {
+  const t = +(localStorage.getItem(AKTIV_KEY) || 0);
+  return t > 0 && Date.now() - t > INAKTIV_DAGE * 864e5;
+}
+let sidstMarkeret = 0;
+document.addEventListener('pointerdown', () => { if (state.bruger && Date.now() - sidstMarkeret > 6e4) { sidstMarkeret = Date.now(); markerAktiv(); } }, true);
+async function efterLogin(aktivitet = true) {
   const s = await store.session();
   if (!s) { state.bruger = null; return render(); }
   if (s.inaktiv) { await store.logUd(); state.bruger = null; state.login = {trin: 'email', email: '', inaktiv: true}; return render(); }
+  if (forLaengeSiden()) { localStorage.removeItem(AKTIV_KEY); await store.logUd(); state.bruger = null; state.login = {trin: 'email', email: '', udloebet: true}; return render(); }
+  if (aktivitet) markerAktiv(); // baggrundsfornyelse af login tæller ikke som brug
   const skift = state.bruger?.id !== s.id;
   state.bruger = s;
   if (skift || !TABS[s.rolle].some(([k]) => k === state.tab)) state.tab = TABS[s.rolle][0][0];
@@ -1380,7 +1392,7 @@ setInterval(stilleOpdatering, 120000);
 (async () => {
   try {
     store = DEMO ? lavDemoStore() : await lavSupabaseStore();
-    store.onAuth(() => efterLogin().catch(e => toast(fejltekst(e), true)));
+    store.onAuth(() => efterLogin(false).catch(e => toast(fejltekst(e), true)));
     await efterLogin();
   } catch (e) {
     console.error(e);
